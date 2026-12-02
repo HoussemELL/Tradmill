@@ -1,11 +1,11 @@
 # Programmes prédéfinis, pilotage Zone 2 et Apple Watch
 
 Toutes les vitesses sont en km/h. Les programmes sont installés au premier lancement (et
-ajoutés à une installation existante). Ils sont tous **verrouillés** (révision 8) : chaque
+ajoutés à une installation existante). Ils sont tous **verrouillés** (révision 9) : chaque
 séance est comparée aux précédentes du même programme (*Historique › Progression*). Pour une
 variante, dupliquez-le ; *Programmes › + › Réinitialiser les programmes prédéfinis* les remet en place.
 
-## 1. La bibliothèque (révision 8)
+## 1. La bibliothèque (révision 9)
 
 Tous les programmes sont **à plat (0 %)** : le tapis (Domyos Compact RUN100) ne pilote pas son
 inclinaison. Les programmes déjà installés sont **mis à jour en place** (mêmes identifiants,
@@ -24,11 +24,17 @@ de 8,5) : sur le RUN100 à plat, la zone 2 est tenue vers 8,5 km/h, il faut de l
 progresser. Même identifiant ; nouvelle série de comparaison. Le plafond reste une sécurité (FC
 mal mesurée → accélérations bornées).
 
+Révision 9 (02/12) : **Zone 2 Endurance** passe en version 5. Le bloc de 20 min devient 10 min à
+**8,5 km/h** puis 10 min à **8,0 km/h** : à 7 km/h, la FC restait en zone 1 (séance du 29/11,
+moyenne 125 bpm). 8,5 pour entrer en zone 2, 8,0 ensuite pour compenser la dérive de la FC
+(Zone 2 Auto du 01/12 : 9 → 8,2 km/h en fin de bloc). Même identifiant ; nouvelle série de
+comparaison.
+
 | Programme | Version | Durée | Étapes (durée · km/h), tout à 0 % |
 |---|---|---|---|
 | **Zone 2 Auto** ❤️ | 5 | 35 min | 5 min 4,0 → 5,5 progressif → 25 min pilotées par la FC (départ : vitesse tenue en zone 2 la dernière fois, sinon 5,8 ; limites 4–9) → 5 min 4,0 → 3,5 |
 | **Cardio Baseline** | 3 | 30 min | 5 min · 4,0 → 20 min · 6,0 → 5 min · 3,8 |
-| **Zone 2 Endurance** | 4 | 35 min | 5 min · 4,0 → 5 min · 5,5 → 20 min · **7,0** (valeur de départ, à ajuster à la main selon FC et ressenti) → 5 min · 3,8 |
+| **Zone 2 Endurance** | 5 | 35 min | 5 min · 4,0 → 5 min · 5,5 → 10 min · **8,5** → 10 min · **8,0** (vitesses fixes, à ajuster à la main selon FC et ressenti) → 5 min · 3,8 |
 | **Interval Run 9/11** | 3 | 30 min | 3 min · 4,0 → 3 min · 5,0 → 2 min · 6,0 → 6 × (1 min · 9,0 + 1 min · 5,0) → 2 min · 11,0 → 3 min · 4,0 → 5 min · 3,8 |
 | **Football Endurance · Niveau 1** | 2 | 35 min | échauffement 4 min · 4,5 + 4 min · 5,5 + 2 min · 6,5 → 3 × 3 min · 8,5 avec 3 min · 5,0 **entre** les efforts → 5 min · 6,0 → 5 min · 4,0 |
 | **Football Endurance · Niveau 2** | 2 | 41 min | même échauffement → 4 × 3 min · 8,5, 3 min · 5,0 entre → 5 min · 6,0 → 5 min · 4,0 |

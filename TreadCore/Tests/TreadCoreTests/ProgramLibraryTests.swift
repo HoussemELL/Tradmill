@@ -43,10 +43,10 @@ final class ProgramLibraryTests: XCTestCase {
         XCTAssertEqual(inclines(base), flats(3))
 
         let z2 = WorkoutProgram.zone2Endurance
-        XCTAssertEqual(durations(z2), [5, 5, 20, 5])
-        XCTAssertEqual(speeds(z2), [4.0, 5.5, 7.0, 3.8])
-        XCTAssertEqual(z2.protocolVersion, 4)
-        XCTAssertEqual(inclines(z2), flats(4))
+        XCTAssertEqual(durations(z2), [5, 5, 10, 10, 5])
+        XCTAssertEqual(speeds(z2), [4.0, 5.5, 8.5, 8.0, 3.8])
+        XCTAssertEqual(z2.protocolVersion, 5)
+        XCTAssertEqual(inclines(z2), flats(5))
         XCTAssertFalse(z2.hasAutoSpeed, "aucune accélération automatique selon la FC")
 
         let run = WorkoutProgram.intervalRun911
@@ -203,18 +203,19 @@ final class ProgramLibraryTests: XCTestCase {
         var installed = WorkoutProgram.templates
         let i = try XCTUnwrap(installed.firstIndex { $0.templateID == ProgramTemplateID.zone2Endurance })
         var old = installed[i]
-        old.items = old.items.map {
-            guard case var .phase(p) = $0, p.durationSeconds == 20 * 60 else { return $0 }
-            p.speedKmh = 6.0
-            return .phase(p)
-        }
+        old.items = [
+            .phase(.init(name: "Échauffement", kind: .warmup, durationSeconds: 300, speedKmh: 4.0, inclinePercent: 0, targetZone: 1)),
+            .phase(.init(name: "Montée en allure", kind: .steady, durationSeconds: 300, speedKmh: 5.5, inclinePercent: 0, targetZone: 1)),
+            .phase(.init(name: "Zone 2", kind: .steady, durationSeconds: 1200, speedKmh: 6.0, inclinePercent: 0, targetZone: 2)),
+            .phase(.init(name: "Retour au calme", kind: .cooldown, durationSeconds: 300, speedKmh: 3.8, inclinePercent: 0, targetZone: 1)),
+        ]
         old.protocolVersion = 2
         installed[i] = old
         let plan = TemplateLibrary.plan(installed: installed, seededIDs: installed.compactMap(\.templateID), installedRevision: 5)
         XCTAssertEqual(plan.upserts.map(\.templateID), [ProgramTemplateID.zone2Endurance], "seul Zone 2 Endurance est réécrit")
         let updated = try XCTUnwrap(plan.upserts.first)
         XCTAssertEqual(updated.id, old.id, "identifiant conservé")
-        XCTAssertEqual(updated.protocolVersion, 4)
+        XCTAssertEqual(updated.protocolVersion, WorkoutProgram.zone2Endurance.protocolVersion)
         XCTAssertNotEqual(updated.protocolSignature, old.protocolSignature, "nouvelle série de comparaison")
         XCTAssertTrue(plan.removals.isEmpty)
         XCTAssertEqual(plan.revision, WorkoutProgram.templatesRevision)
@@ -239,7 +240,32 @@ final class ProgramLibraryTests: XCTestCase {
         XCTAssertEqual(updated.protocolVersion, 5)
         XCTAssertNotEqual(updated.protocolSignature, old.protocolSignature, "nouvelle série de comparaison")
         XCTAssertEqual(updated.schedule[1].phase.autoSpeed?.maxKmh, 9.0)
-        XCTAssertEqual(plan.revision, 8)
+        XCTAssertEqual(plan.revision, WorkoutProgram.templatesRevision)
+    }
+
+    func testRevision9OnlyUpdatesZone2Endurance() throws {
+        // Installation en révision 8 : Zone 2 Endurance v4, bloc de 20 min à 7 km/h.
+        var installed = WorkoutProgram.templates
+        let i = try XCTUnwrap(installed.firstIndex { $0.templateID == ProgramTemplateID.zone2Endurance })
+        var old = installed[i]
+        let id = old.id
+        old.items = [
+            .phase(.init(name: "Échauffement", kind: .warmup, durationSeconds: 300, speedKmh: 4.0, inclinePercent: 0, targetZone: 1)),
+            .phase(.init(name: "Montée en allure", kind: .steady, durationSeconds: 300, speedKmh: 5.5, inclinePercent: 0, targetZone: 1)),
+            .phase(.init(name: "Zone 2", kind: .steady, durationSeconds: 1200, speedKmh: 7.0, inclinePercent: 0, targetZone: 2)),
+            .phase(.init(name: "Retour au calme", kind: .cooldown, durationSeconds: 300, speedKmh: 3.8, inclinePercent: 0, targetZone: 1)),
+        ]
+        old.protocolVersion = 4
+        installed[i] = old
+        let plan = TemplateLibrary.plan(installed: installed, seededIDs: installed.compactMap(\.templateID), installedRevision: 8)
+        XCTAssertEqual(plan.upserts.map(\.templateID), [ProgramTemplateID.zone2Endurance], "seul Zone 2 Endurance est réécrit")
+        let updated = try XCTUnwrap(plan.upserts.first)
+        XCTAssertEqual(updated.id, id, "identifiant conservé")
+        XCTAssertEqual(updated.protocolVersion, 5)
+        XCTAssertNotEqual(updated.protocolSignature, old.protocolSignature, "nouvelle série de comparaison")
+        XCTAssertEqual(updated.schedule.map(\.phase.speedKmh), [4.0, 5.5, 8.5, 8.0, 3.8])
+        XCTAssertEqual(updated.totalDurationSeconds, 35 * 60)
+        XCTAssertEqual(plan.revision, 9)
     }
 
     func testRevision7MovesEveryTemplateToFlatNewVersion() throws {
@@ -644,7 +670,7 @@ final class ProgramLibraryTests: XCTestCase {
         XCTAssertNoThrow(try s.session.start().get())
         let trace = requestedTrace(s, seconds: 16 * 60) { _ in 95 }  // FC très basse
         XCTAssertNil(s.session.autopilot)
-        XCTAssertTrue(trace.allSatisfy { [1.0, 4.0, 5.0, 5.5, 6.5, 7.0].contains($0) }, "\(trace)")
+        XCTAssertTrue(trace.allSatisfy { [1.0, 4.0, 5.0, 5.5, 6.5, 7.5, 8.5].contains($0) }, "\(trace)")
         XCTAssertNil(s.session.record.autoAdjustments)
     }
 

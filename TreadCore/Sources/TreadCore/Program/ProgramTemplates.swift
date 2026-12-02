@@ -31,7 +31,10 @@ public extension WorkoutProgram {
     ///     distinctes) ; Incline Walk devient Brisk Walk (bloc principal 6 km/h à plat).
     /// 8 : Zone 2 Auto v5 — plafond de sécurité 9 km/h (au lieu de 8,5) : à plat sur le RUN100, la
     ///     zone 2 est tenue vers 8,5 km/h (séance du 20/11), il faut de la marge pour progresser.
-    static let templatesRevision = 8
+    /// 9 : Zone 2 Endurance v5 — bloc de 20 min en 10 min à 8,5 km/h puis 10 min à 8,0 km/h : à 7 km/h,
+    ///     la FC restait en zone 1 (séance du 29/11, moyenne 125) ; 8,5 pour entrer en zone 2, 8,0
+    ///     ensuite pour compenser la dérive de la FC (Zone 2 Auto du 01/12 : 9 → 8,2 km/h en fin de bloc).
+    static let templatesRevision = 9
 
     /// Programmes installés par la toute première version (avant les identifiants de modèle),
     /// remplacés par la bibliothèque actuelle. Retirés seulement s'ils sont restés intacts.
@@ -93,15 +96,17 @@ public extension WorkoutProgram {
 
     static var zone2Endurance: WorkoutProgram {
         WorkoutProgram(name: "Zone 2 Endurance", notes: """
-            Endurance aérobie (35 min, à plat). Les 7 km/h du bloc de 20 min sont une valeur de départ, à ajuster \
-            vous-même (boutons +/−) selon votre FC et votre ressenti. La FC ne pilote pas le tapis dans ce \
+            Endurance aérobie (35 min, à plat). Bloc de 20 min : 10 min à 8,5 km/h pour entrer en zone 2, puis \
+            10 min à 8,0 km/h pour compenser la montée de la FC au fil du temps. Vitesses fixes, à ajuster \
+            vous-même (boutons +/−) selon votre FC et votre ressenti ; la FC ne pilote pas le tapis dans ce \
             programme (pour un pilotage automatique : Zone 2 Auto).
             """, items: [
                 .phase(.init(name: "Échauffement", kind: .warmup, durationSeconds: min(5), speedKmh: 4.0, inclinePercent: flat, targetZone: 1)),
                 .phase(.init(name: "Montée en allure", kind: .steady, durationSeconds: min(5), speedKmh: 5.5, inclinePercent: flat, targetZone: 1)),
-                .phase(.init(name: "Zone 2", kind: .steady, durationSeconds: min(20), speedKmh: 7.0, inclinePercent: flat, targetZone: 2)),
+                .phase(.init(name: "Zone 2 — entrée", kind: .steady, durationSeconds: min(10), speedKmh: 8.5, inclinePercent: flat, targetZone: 2)),
+                .phase(.init(name: "Zone 2 — maintien", kind: .steady, durationSeconds: min(10), speedKmh: 8.0, inclinePercent: flat, targetZone: 2)),
                 .phase(.init(name: "Retour au calme", kind: .cooldown, durationSeconds: min(5), speedKmh: 3.8, inclinePercent: flat, targetZone: 1)),
-            ], templateID: ProgramTemplateID.zone2Endurance, locked: true, protocolVersion: 4)
+            ], templateID: ProgramTemplateID.zone2Endurance, locked: true, protocolVersion: 5)
     }
 
     static var intervalRun911: WorkoutProgram {
