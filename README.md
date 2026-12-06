@@ -129,6 +129,15 @@ l'accès Santé est refusé.
    « Lancer l'exercice Watch avec la séance » activé.
 5. Suivre ensuite [la procédure de validation à faible vitesse](docs/VALIDATION_MATERIELLE.md).
 
+**iPad** (iPadOS 17 ou plus) : la même app s'installe sur iPad (scheme **Foulee**,
+destination l'iPad), en portrait ou paysage ; indicateurs de séance sur 4 colonnes,
+contenu centré. Limites propres à l'iPad : une Apple Watch ne se jumelle qu'avec un
+iPhone, donc ni FC de la montre en direct, ni commandes depuis la montre (FC : ceinture ou
+brassard Bluetooth) ; les pas de la montre sont relus dans Santé après la séance. Le tapis
+n'accepte qu'un appareil à la fois (fermer Foulée sur l'iPhone si l'iPad ne le trouve pas).
+L'historique est propre à chaque appareil ; les séances écrites dans Santé sont partagées
+par iCloud.
+
 ## 6. Utilisation
 
 **Séance** : choisir un programme (ou « Séance libre ») puis **Démarrer le
@@ -138,6 +147,8 @@ Pendant la séance : vitesse et inclinaison **réelles** (télémétrie), cibles
 distance, temps actif et restant, phase actuelle et suivante.
 
 - **Pause / Reprendre / Arrêter** toujours visibles en bas d'écran.
+- **Bandeau « séance en cours »** en haut des onglets Programmes, Historique et
+  Réglages (programme, temps, vitesse, FC, étape) : un appui ramène à la séance.
 - **+ / −** : modification manuelle qui remplace la consigne jusqu'au prochain
   palier (bandeau « Consigne manuelle… »).
 - **Phase suivante** : passe immédiatement au palier suivant.
@@ -170,8 +181,9 @@ identique (FC de référence, vitesse en zone 2).
 prédéfinis et personnels) ; chaque programme a son détail (durée, étapes, vitesses,
 inclinaisons) et se **lance depuis la montre** (l'iPhone démarre le tapis, la montre
 fournit la FC). Pendant la séance : FC, zone colorée et bornes, temps par zone,
-vitesse, inclinaison, étape en cours et suivante, temps restant, Pause/Reprise et
-Arrêt. Marche/course sans tapis reste disponible en option secondaire.
+vitesse, inclinaison, étape en cours et suivante, temps restant, Pause/Reprise,
+Arrêt et **vitesse du tapis** (page *Vitesse* : −0,5 / −0,1 / +0,1 / +0,5), que la
+séance ait été lancée depuis l'iPhone ou depuis la montre. Marche/course sans tapis reste disponible en option secondaire.
 Détails : [docs/PROGRAMMES.md](docs/PROGRAMMES.md) §5.
 
 ## 7. Bluetooth FTMS et profil URTM047

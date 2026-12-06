@@ -86,6 +86,9 @@ final class WatchBridge {
         }
     }
 
+    /// WatchConnectivity n'existe pas sur iPad : une Apple Watch ne se jumelle qu'avec un iPhone.
+    var isSupportedOnThisDevice: Bool { WCSession.isSupported() }
+
     var isWatchPaired: Bool {
         WCSession.isSupported() && WCSession.default.activationState == .activated && WCSession.default.isPaired
     }

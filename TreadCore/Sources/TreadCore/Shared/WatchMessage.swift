@@ -63,6 +63,9 @@ public enum WatchCommand: String, Codable, Sendable {
 /// Commandes du tapis depuis la Watch, exécutées par l'iPhone (qui pilote le tapis en FTMS).
 public enum WatchRemoteCommand: String, Codable, Sendable {
     case pause, resume, stop, resumeAutopilot
+    /// Vitesse cible absolue (`WatchControl.speedKmh`) : un message reçu deux fois (miroir et
+    /// WatchConnectivity) ne s'applique pas deux fois, contrairement à un écart +/−.
+    case setSpeed
 }
 
 /// État de la séance envoyé à la Watch. La Watch affiche sa propre FC (capteur local) et calcule

@@ -128,6 +128,13 @@ struct HeartRateSettingsView: View {
                     }
                 }
             }
+            if !model.watch.isSupportedOnThisDevice {
+                Section {
+                    Label("Une Apple Watch ne se jumelle qu'avec un iPhone : sur iPad, ni sa FC en direct, ni ses commandes. Pour la FC, connectez une ceinture ou un brassard Bluetooth ci-dessus. Les pas de la montre sont relus dans Santé après la séance (synchronisation iCloud).",
+                          systemImage: "applewatch.slash")
+                        .font(.footnote)
+                } header: { Text("Apple Watch") }
+            } else {
             Section {
                 LabeledContent("Watch", value: model.watch.linkState.label)
                 LabeledContent("App Watch", value: model.watch.installationStatus)
@@ -139,6 +146,7 @@ struct HeartRateSettingsView: View {
                 Button("Lancer l'exercice sur la Watch maintenant") { model.watch.launchWatchWorkout(running: false) }
             } header: { Text("Apple Watch") } footer: {
                 Text("Le cardio Watch provient d'une vraie session d'exercice watchOS envoyée en direct (miroir HealthKit). L'app ne lit jamais d'anciens échantillons Santé pour les présenter comme du direct.")
+            }
             }
             Section("Dernières mesures") {
                 ForEach(HeartRateSource.allCases, id: \.self) { s in

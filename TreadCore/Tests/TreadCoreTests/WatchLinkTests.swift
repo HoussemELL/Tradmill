@@ -147,3 +147,48 @@ final class ZoneRefreshTests: XCTestCase {
         XCTAssertEqual(r.restingHR, 56)
     }
 }
+
+/// Vitesse modifiée depuis la montre (séance lancée depuis l'iPhone ou la montre).
+final class WatchSpeedControlTests: XCTestCase {
+    func testNextSpeedAccumulatesRapidTaps() {
+        XCTAssertEqual(WatchControl.nextSpeed(pending: nil, phoneTarget: 8.0, delta: 0.1), 8.1)
+        // Deuxième appui avant la confirmation de l'iPhone : part de la vitesse déjà demandée.
+        XCTAssertEqual(WatchControl.nextSpeed(pending: 8.1, phoneTarget: 8.0, delta: 0.1), 8.2)
+        XCTAssertEqual(WatchControl.nextSpeed(pending: nil, phoneTarget: 8.27, delta: 0.5), 8.8, "arrondi au dixième")
+        XCTAssertEqual(WatchControl.nextSpeed(pending: nil, phoneTarget: 0.6, delta: -0.5), 0.5, "borne basse")
+    }
+
+    /// Une vitesse n'est jamais appliquée en retard (après une coupure de liaison).
+    func testSetSpeedIsOnlyAcceptedImmediately() {
+        let id = UUID(), t0 = Date()
+        let c = WatchControl(command: .setSpeed, sessionID: id, issuedAt: t0, speedKmh: 8.5)
+        XCTAssertTrue(c.isAcceptable(now: t0 + 2, currentSessionID: id))
+        XCTAssertFalse(c.isAcceptable(now: t0 + 10, currentSessionID: id))
+        XCTAssertFalse(c.isAcceptable(now: t0 + 1, currentSessionID: UUID()), "autre séance")
+    }
+
+    func testControlRoundTripAndOldFormat() throws {
+        let m = WatchMessage.control(WatchControl(command: .setSpeed, sessionID: UUID(), issuedAt: Date(timeIntervalSince1970: 1_800_000_000), speedKmh: 8.5))
+        XCTAssertEqual(try WatchMessage.decode(m.encoded()), m)
+        // Commande d'une version précédente (champ speedKmh absent) toujours lisible.
+        let old = #"{"control":{"_0":{"command":"pause","issuedAt":1800000000}}}"#
+        let decoded = try WatchMessage.decode(Data(old.utf8))
+        XCTAssertNil(decoded.controlSpeed)
+        if case let .control(c) = decoded { XCTAssertEqual(c.command, .pause) } else { XCTFail("\(decoded)") }
+    }
+
+    /// Même chemin qu'un appui sur l'iPhone : la vitesse change, le pilotage FC est suspendu.
+    func testSessionAppliesWatchSpeedAndSuspendsAutopilot() throws {
+        let s = SessionHarness(program: .zone2Auto)
+        XCTAssertNoThrow(try s.session.start().get())
+        s.run(6 * 60, hrBPM: 120)
+        XCTAssertNotNil(s.session.autopilot)
+        XCTAssertNoThrow(try s.session.setManualSpeed(6.3).get())
+        XCTAssertEqual(s.session.effectiveTargets.speed, 6.3, accuracy: 0.001)
+        XCTAssertEqual(s.session.autopilot?.mode, .manual)
+    }
+}
+
+private extension WatchMessage {
+    var controlSpeed: Double? { if case let .control(c) = self { return c.speedKmh }; return nil }
+}

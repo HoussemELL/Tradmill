@@ -134,6 +134,7 @@ struct PrepareSessionView: View {
             .padding(.horizontal)
             .padding(.bottom, 12)
         }
+        .readableWidth()
         .screenBackground()
         .safeAreaInset(edge: .bottom) { startBar }
         .sheet(isPresented: $showDevicePicker) { DevicePickerView(role: .treadmill) }
@@ -227,6 +228,8 @@ struct PrepareSessionView: View {
                 Text("« \(selectedProgram?.name ?? "") » est une progression avancée, à réserver après validation des niveaux précédents. Tenez compte de vos matchs, de la musculation et de votre cheville.")
             }
         }
+        .frame(maxWidth: 760)
+        .frame(maxWidth: .infinity)
         .padding(.horizontal)
         .padding(.vertical, 8)
         .background(.bar)

@@ -59,6 +59,14 @@ struct RootView: View {
                 .tabItem { Label("Réglages", systemImage: "gearshape") }
                 .tag(3)
         }
+        // Séance en cours et autre onglet affiché : bandeau en haut, un appui ramène à la séance.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if tab != 0, let s = model.sessionService, s.snapshot.isInProgress {
+                ActiveSessionBanner(service: s) { tab = 0 }
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(.easeInOut(duration: 0.25), value: tab)
         .onAppear { model.connectRememberedDevices() }
         .task { await model.prepareHealth() }
         .alert("Historique non enregistré", isPresented: Binding(get: { model.storageWarning != nil },

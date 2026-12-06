@@ -194,6 +194,13 @@ rien ne démarre.
 - commandes de la montre **liées à la séance et horodatées** : l'iPhone ignore une commande
   pour une autre séance, une pause de plus de 30 s, et **ne rejoue jamais une reprise retardée**
   (> 8 s) ; un arrêt non remis est mis en file (appliqué s'il arrive dans les 2 min) ;
+- **vitesse depuis la montre** (page *Vitesse*, à droite de l'écran principal : −0,5, −0,1,
+  +0,1, +0,5) : séance lancée depuis l'iPhone ou depuis la montre. La montre envoie une vitesse
+  **cible absolue** (appuis rapprochés cumulés, consigne affichée en orange jusqu'à confirmation),
+  jamais un écart : un message reçu deux fois ne s'applique pas deux fois. Acceptée seulement dans
+  les 5 s (jamais en retard après une coupure) ; même effet qu'un +/− sur l'iPhone (consigne
+  manuelle jusqu'au palier suivant ; en Zone 2 Auto, le pilotage FC est suspendu jusqu'à
+  « Pilotage FC ») ; une vitesse hors des limites du tapis est refusée, la raison s'affiche ;
 - pause ou arrêt sur l'iPhone → la montre suit (état en direct + commande de l'exercice) ;
 - iPhone injoignable pendant un arrêt depuis la montre : l'exercice se termine et la montre
   demande d'arrêter le tapis avec son bouton ou la clé de sécurité ;

@@ -451,12 +451,65 @@ struct LiveView: View {
                     SoloDetailsPage(now: context.date).tag(2)
                 } else {
                     MetricsPage(now: context.date).tag(1)
+                    SpeedPage(now: context.date).tag(4)
                     ProgramPage(now: context.date).tag(2)
                 }
                 ZoneTimePage().tag(3)
             }
             .tabViewStyle(.page)
         }
+    }
+}
+
+/// Vitesse du tapis : +/− envoyés à l'iPhone, qui pilote le tapis (séance lancée depuis l'iPhone
+/// ou depuis la montre).
+struct SpeedPage: View {
+    @Environment(WorkoutManager.self) private var manager
+    let now: Date
+
+    var body: some View {
+        let linked = manager.isPhoneLinked(now: now)
+        let l = linked ? manager.live : nil
+        let active = l.map { $0.state == .running || $0.state == .paused } ?? false
+        let target = manager.displayedTargetSpeed(now: now)
+        VStack(spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text(WatchStyle.speed(l?.speedKmh))
+                    .font(.system(size: 34, weight: .bold, design: .rounded)).monospacedDigit()
+                    .foregroundStyle(WatchStyle.speed)
+                Text("km/h").font(.caption2).foregroundStyle(.secondary)
+            }
+            Text(target.map { String(format: "Consigne %.1f", $0) } ?? "Consigne —")
+                .font(.caption2).monospacedDigit()
+                .foregroundStyle(manager.pendingSpeed != nil ? Color.orange : Color.secondary)
+            Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+                GridRow {
+                    step(-0.5, "−0,5")
+                    step(0.5, "+0,5")
+                }
+                GridRow {
+                    step(-0.1, "−0,1")
+                    step(0.1, "+0,1")
+                }
+            }
+            .disabled(!active)
+            if !linked {
+                Text("iPhone non relié").font(.caption2).foregroundStyle(.orange)
+            } else if let a = l?.autopilotStatus, l?.autopilotManual != true {
+                Text("Pilotage FC actif : changer la vitesse le suspend").font(.system(size: 10)).foregroundStyle(.secondary)
+                    .accessibilityLabel(a)
+            } else if let a = l?.alert, a.hasPrefix("Vitesse") {
+                Text(a).font(.system(size: 10)).foregroundStyle(.orange).lineLimit(2)
+            }
+        }
+    }
+
+    private func step(_ delta: Double, _ label: String) -> some View {
+        Button { manager.requestSpeedChange(by: delta) } label: {
+            Text(label).font(.headline.monospacedDigit()).frame(maxWidth: .infinity)
+        }
+        .tint(delta > 0 ? WatchStyle.speed : .gray)
+        .accessibilityLabel(delta > 0 ? "Accélérer de \(label.dropFirst()) km/h" : "Ralentir de \(label.dropFirst()) km/h")
     }
 }
 

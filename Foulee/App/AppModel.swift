@@ -226,12 +226,12 @@ final class AppModel {
             sendWatchStatus(force: true)
             return
         }
-        handleWatchCommand(c.command)
+        handleWatchCommand(c.command, speedKmh: c.speedKmh)
     }
 
     /// Commandes reçues de la montre : mêmes actions que les boutons de l'iPhone.
     /// La reprise reste une action explicite de l'utilisateur (bouton sur la montre).
-    private func handleWatchCommand(_ c: WatchRemoteCommand) {
+    private func handleWatchCommand(_ c: WatchRemoteCommand, speedKmh: Double? = nil) {
         guard let s = sessionService else { return }
         switch c {
         case .pause: pauseSession()
@@ -245,6 +245,16 @@ final class AppModel {
         case .stop:
             if s.session.status != .finished { stopSession() }
         case .resumeAutopilot: s.session.resumeAutopilot()
+        case .setSpeed:
+            guard let v = speedKmh, s.session.status != .finished, s.session.status != .ready else { break }
+            switch s.session.setManualSpeed(v) {
+            case .success:
+                log.log(.watch, String(format: "Vitesse demandée depuis la Watch : %.1f km/h", v))
+            case let .failure(e):
+                let text = String(format: "Vitesse %.1f km/h refusée : ", v) + "\(e)"
+                log.log(.watch, text)
+                watchFeedback = (text, MonotonicClock.now() + 6)
+            }
         }
         sendWatchStatus(force: true)
     }

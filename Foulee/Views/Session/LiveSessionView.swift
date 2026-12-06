@@ -6,7 +6,10 @@ struct LiveSessionView: View {
     @Environment(AppModel.self) private var model
     let service: SessionService
     @State private var actionError: String?
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
+    /// iPad (ou grand écran) : indicateurs sur 4 colonnes.
+    private var regular: Bool { sizeClass == .regular }
     private var snap: SessionSnapshot { service.snapshot }
     private var tm: TreadmillService { model.treadmill }
 
@@ -22,6 +25,7 @@ struct LiveSessionView: View {
             .padding(.horizontal)
             .padding(.bottom, 8)
         }
+        .readableWidth(regular ? 1100 : 760)
         .screenBackground()
         .safeAreaInset(edge: .bottom) { mainControls }
         .onChange(of: model.banner) { _, new in
@@ -161,7 +165,7 @@ struct LiveSessionView: View {
     // MARK: Indicateurs
 
     private var metricsGrid: some View {
-        let cols = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
+        let cols = Array(repeating: GridItem(.flexible(), spacing: 10), count: regular ? 4 : 2)
         return LazyVGrid(columns: cols, spacing: 10) {
             MetricTile(title: "Vitesse réelle", value: Format.speed(freshSpeed), unit: "km/h",
                        detail: speedDetail, color: Theme.speed, large: true)
@@ -313,6 +317,8 @@ struct LiveSessionView: View {
             .tint(Theme.danger)
             .accessibilityHint("Arrête le tapis et termine la séance")
         }
+        .frame(maxWidth: 760)
+        .frame(maxWidth: .infinity)
         .padding(.horizontal)
         .padding(.vertical, 8)
         .background(.ultraThinMaterial)
@@ -365,6 +371,7 @@ struct FinishedSessionView: View {
             }
             .padding()
         }
+        .readableWidth()
         .screenBackground()
     }
 }

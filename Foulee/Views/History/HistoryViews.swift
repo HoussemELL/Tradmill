@@ -188,6 +188,7 @@ struct HistoryDetailView: View {
             }
             .padding()
         }
+        .readableWidth()
         .screenBackground()
         .navigationTitle(r.title)
         .navigationBarTitleDisplayMode(.inline)

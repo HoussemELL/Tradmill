@@ -98,6 +98,12 @@ extension View {
         background(Theme.background.ignoresSafeArea())
     }
 
+    /// Contenu défilant centré, limité à `maxWidth` (iPad, iPhone en paysage) ; sans effet quand
+    /// l'écran est plus étroit.
+    func readableWidth(_ maxWidth: CGFloat = 760) -> some View {
+        modifier(ReadableWidth(maxWidth: maxWidth))
+    }
+
     /// Carte standard.
     func card(padding: CGFloat = 14) -> some View {
         self.padding(padding)
@@ -191,5 +197,23 @@ struct Banner: View {
             .padding(10)
             .background(color.opacity(0.2), in: RoundedRectangle(cornerRadius: 12))
             .foregroundStyle(color)
+    }
+}
+
+/// Marges latérales d'un `ScrollView` pour que son contenu ne dépasse pas `maxWidth`.
+struct ReadableWidth: ViewModifier {
+    let maxWidth: CGFloat
+    @State private var width: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .contentMargins(.horizontal, max(0, (width - maxWidth) / 2), for: .scrollContent)
+            .background {
+                GeometryReader { g in
+                    Color.clear
+                        .onAppear { width = g.size.width }
+                        .onChange(of: g.size.width) { _, w in width = w }
+                }
+            }
     }
 }

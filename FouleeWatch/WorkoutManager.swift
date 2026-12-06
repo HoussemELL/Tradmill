@@ -589,6 +589,30 @@ final class WorkoutManager {
 
     func requestAutopilot() { sendControl(.resumeAutopilot) }
 
+    /// Vitesse demandée à l'iPhone et pas encore confirmée par son état en direct.
+    private(set) var pendingSpeed: Double?
+    @ObservationIgnored private var pendingSpeedAt: Date?
+
+    /// Vitesse visée affichée : celle demandée (moins de 4 s, non confirmée), sinon la consigne.
+    func displayedTargetSpeed(now: Date = Date()) -> Double? {
+        if let p = pendingSpeed, let at = pendingSpeedAt, now.timeIntervalSince(at) < 4 { return p }
+        return live?.targetSpeedKmh
+    }
+
+    /// +/− sur la montre : vitesse cible absolue envoyée à l'iPhone, qui pilote le tapis (séance
+    /// lancée depuis l'iPhone ou depuis la montre). Comme sur l'iPhone, une vitesse choisie à la
+    /// main suspend le pilotage FC jusqu'à sa réactivation.
+    func requestSpeedChange(by delta: Double) {
+        guard isPhoneLinked(), let l = live, l.state == .running || l.state == .paused else { return }
+        let now = Date()
+        let pending = (pendingSpeedAt.map { now.timeIntervalSince($0) < 4 } ?? false) ? pendingSpeed : nil
+        let v = WatchControl.nextSpeed(pending: pending, phoneTarget: l.targetSpeedKmh, delta: delta)
+        pendingSpeed = v
+        pendingSpeedAt = now
+        send(.control(WatchControl(command: .setSpeed, sessionID: sessionIDForControl, issuedAt: now, speedKmh: v)))
+        onEvent?("control:setSpeed:\(v)")
+    }
+
     /// Zone de la FC de la montre, avec les bornes reçues.
     var currentZone: Int? {
         guard let bpm = heartRate else { return nil }
@@ -747,6 +771,7 @@ final class WorkoutManager {
             if let l = live, let at = liveReceivedAt, l.sentAt > s.sentAt, Date().timeIntervalSince(at) < 5 { return }
             live = s
             liveReceivedAt = Date()
+            if let p = pendingSpeed, abs(p - s.targetSpeedKmh) < 0.05 { pendingSpeed = nil; pendingSpeedAt = nil }
             if s.zoneBounds.count == 6, s.zoneBounds != zoneBounds {
                 zoneBounds = s.zoneBounds
                 UserDefaults.standard.set(s.zoneBounds, forKey: Self.boundsKey)

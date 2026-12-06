@@ -250,11 +250,21 @@ public struct WatchControl: Codable, Equatable, Sendable {
     public var command: WatchRemoteCommand
     public var sessionID: UUID?
     public var issuedAt: Date
+    /// Vitesse demandée (km/h) pour `setSpeed`.
+    public var speedKmh: Double?
 
-    public init(command: WatchRemoteCommand, sessionID: UUID?, issuedAt: Date) {
+    public init(command: WatchRemoteCommand, sessionID: UUID?, issuedAt: Date, speedKmh: Double? = nil) {
         self.command = command
         self.sessionID = sessionID
         self.issuedAt = issuedAt
+        self.speedKmh = speedKmh
+    }
+
+    /// Vitesse visée après un appui sur la montre : part de la vitesse déjà demandée (appuis
+    /// rapprochés cumulés) ou de la consigne de l'iPhone, arrondie au dixième, bornée à 0,5–25.
+    public static func nextSpeed(pending: Double?, phoneTarget: Double, delta: Double) -> Double {
+        let v = ((pending ?? phoneTarget) + delta) * 10
+        return min(max(v.rounded() / 10, 0.5), 25)
     }
 
     /// Délais d'acceptation : arrêt et pause restent utiles même un peu retardés ; reprise et
@@ -264,6 +274,8 @@ public struct WatchControl: Codable, Equatable, Sendable {
         case .stop: return 120
         case .pause: return 30
         case .resume, .resumeAutopilot: return 8
+        // Vitesse : uniquement sur le moment (jamais appliquée en retard après une coupure).
+        case .setSpeed: return 5
         }
     }
 
