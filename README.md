@@ -181,7 +181,7 @@ identique (FC de référence, vitesse en zone 2).
 prédéfinis et personnels) ; chaque programme a son détail (durée, étapes, vitesses,
 inclinaisons) et se **lance depuis la montre** (l'iPhone démarre le tapis, la montre
 fournit la FC). Pendant la séance : FC, zone colorée et bornes, temps par zone,
-vitesse, inclinaison, étape en cours et suivante, temps restant, Pause/Reprise,
+vitesse, pas et cadence comptés par la montre, inclinaison, étape en cours et suivante, temps restant, Pause/Reprise,
 Arrêt et **vitesse du tapis** (page *Vitesse* : −0,5 / −0,1 / +0,1 / +0,5), que la
 séance ait été lancée depuis l'iPhone ou depuis la montre. Marche/course sans tapis reste disponible en option secondaire.
 Détails : [docs/PROGRAMMES.md](docs/PROGRAMMES.md) §5.

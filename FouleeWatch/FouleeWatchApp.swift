@@ -552,11 +552,27 @@ struct MetricsPage: View {
                     Spacer()
                     metric(WatchStyle.duration(l.activeSeconds), "", .primary)
                 }
+                stepsLine
             } else {
                 Text(WatchStyle.duration(manager.startDate.map { now.timeIntervalSince($0) })).font(.title3.monospacedDigit())
             }
         }
         .padding(.horizontal, 2)
+    }
+
+    /// Pas comptés par la montre depuis le début de l'exercice, et cadence de la dernière minute.
+    private var stepsLine: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "figure.walk").font(.caption2).foregroundStyle(.secondary)
+            Text(manager.steps.map { "\(Int($0)) pas" } ?? "— pas")
+                .font(.footnote.weight(.semibold)).monospacedDigit()
+            Spacer(minLength: 2)
+            Text(manager.cadence.map { "\(Int($0.rounded())) /min" } ?? "")
+                .font(.footnote).monospacedDigit().foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(manager.steps.map { "\(Int($0)) pas" + (manager.cadence.map { ", cadence \(Int($0.rounded())) par minute" } ?? "") }
+                            ?? "Pas indisponibles")
     }
 
     @ViewBuilder private func statusLine(_ l: WatchLiveStatus) -> some View {
