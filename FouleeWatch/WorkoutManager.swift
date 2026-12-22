@@ -2,6 +2,7 @@ import Foundation
 import HealthKit
 import WatchConnectivity
 import Observation
+import WatchKit
 import TreadCore
 
 /// Cœur de l'app Watch :
@@ -279,7 +280,12 @@ final class WorkoutManager {
         linkedSessionID = res.sessionID
         linkedTitle = p.summary?.name ?? "Séance libre"
         Task { @MainActor in
-            await self.start(activity: (p.summary?.suggestsRunning ?? false) ? .running : .walking)
+            if p.summary?.treadmillFree == true {
+                // Séance sans tapis (sprints dehors) : fractionné en extérieur, avec tracé GPS.
+                await self.start(activity: .highIntensityIntervalTraining, outdoor: true)
+            } else {
+                await self.start(activity: (p.summary?.suggestsRunning ?? false) ? .running : .walking)
+            }
         }
     }
 
@@ -589,6 +595,40 @@ final class WorkoutManager {
 
     func requestAutopilot() { sendControl(.resumeAutopilot) }
 
+    /// « Accélération terminée » (séance sans tapis, chrono sur l'iPhone).
+    func requestCompletePhase() {
+        guard isPhoneLinked(), live?.openPhase == true else { return }
+        sendControl(.completePhase)
+        WKInterfaceDevice.current().play(.click)
+    }
+
+    @ObservationIgnored private var guidedPhaseIndex: Int?
+    @ObservationIgnored private var guidedCountdown: Int?
+
+    /// Séance sans tapis : vibration et son à chaque changement de phase, décompte avant chaque
+    /// accélération (3, 2, 1). L'iPhone annonce aussi les phases à la voix.
+    private func guidedCues(_ s: WatchLiveStatus) {
+        guard !simulated, s.treadmillFree == true, s.state == .running, let idx = s.phaseIndex else {
+            if s.treadmillFree != true || s.state == .finished { guidedPhaseIndex = nil; guidedCountdown = nil }
+            return
+        }
+        if idx != guidedPhaseIndex {
+            let first = guidedPhaseIndex == nil
+            guidedPhaseIndex = idx
+            guidedCountdown = nil
+            if !first || s.openPhase == true {
+                WKInterfaceDevice.current().play(s.openPhase == true ? .start : .stop)
+            }
+        }
+        if s.nextOpenPhase == true, s.openPhase != true, let rem = s.phaseRemaining {
+            let r = Int(rem.rounded(.up))
+            if (1...3).contains(r), r != guidedCountdown {
+                guidedCountdown = r
+                WKInterfaceDevice.current().play(.click)
+            }
+        }
+    }
+
     /// Vitesse demandée à l'iPhone et pas encore confirmée par son état en direct.
     private(set) var pendingSpeed: Double?
     @ObservationIgnored private var pendingSpeedAt: Date?
@@ -777,6 +817,7 @@ final class WorkoutManager {
                 UserDefaults.standard.set(s.zoneBounds, forKey: Self.boundsKey)
             }
             onEvent?("live:\(s.state.rawValue):\(s.phaseName ?? "-"):\(s.targetSpeedKmh)")
+            guidedCues(s)
             followPhoneState(s)
             autoFollowPhoneSession(s)
         case let .context(c):

@@ -338,10 +338,19 @@ struct FinishedSessionView: View {
                 Image(systemName: "checkmark.seal.fill").font(.system(size: 56)).foregroundStyle(Theme.accent)
                 Text("Séance terminée").font(.title.bold())
                 PerceivedExertionCard(recordID: r.id, initial: r.perceivedExertion)
-                if model.treadmill.beltState != .stopped && model.treadmill.beltState != .idle && model.treadmill.beltState != .disconnected {
+                let treadmillFree = r.program?.isTreadmillFree == true
+                if !treadmillFree, model.treadmill.beltState != .stopped && model.treadmill.beltState != .idle && model.treadmill.beltState != .disconnected {
                     Banner(text: "Arrêt non confirmé par la télémétrie (\(model.treadmill.beltState.label)). Vérifiez le tapis.",
                            color: Theme.danger)
                 }
+                if treadmillFree {
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                        MetricTile(title: "Temps actif", value: Format.duration(r.activeSeconds))
+                        let reps = RepetitionAnalysis.summary(r)
+                        MetricTile(title: "Accélérations", value: "\(reps?.completed ?? 0)/\(reps?.planned ?? 0)", detail: "validées")
+                        if let steps = r.steps { MetricTile(title: "Pas", value: "\(steps)", detail: r.stepsSourceLabel) }
+                    }
+                } else {
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                     MetricTile(title: "Temps actif", value: Format.duration(r.activeSeconds))
                     MetricTile(title: "Distance", value: Format.distance(r.distanceMeters))
@@ -353,6 +362,7 @@ struct FinishedSessionView: View {
                 }
                 if r.steps == nil {
                     MetricTile(title: "Allure moy.", value: Format.pace(r.avgSpeed), unit: "min/km")
+                }
                 }
                 if let warning = r.stepCheck(walkingStepLength: model.settings.session.strideLengthMeters,
                                              calibration: model.stepCalibration)?.warning {

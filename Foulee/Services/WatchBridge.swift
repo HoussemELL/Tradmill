@@ -134,7 +134,9 @@ final class WatchBridge {
 
     /// Lance l'app Watch et son exercice (cardio en direct). L'utilisateur peut aussi
     /// démarrer l'exercice depuis la Watch.
-    func launchWatchWorkout(running: Bool) {
+    /// - Parameter outdoorIntervals: séance sans tapis (sprints dehors) : exercice fractionné en
+    ///   extérieur sur la montre (tracé GPS).
+    func launchWatchWorkout(running: Bool, outdoorIntervals: Bool = false) {
         guard HKHealthStore.isHealthDataAvailable() else { return }
         if WCSession.isSupported(), WCSession.default.activationState == .activated, !WCSession.default.isPaired {
             linkState = .failed("aucune montre jumelée")
@@ -147,8 +149,8 @@ final class WatchBridge {
             log.log(.warning, "WatchConnectivity indique l'app Watch non installée : lancement tenté quand même")
         }
         let config = HKWorkoutConfiguration()
-        config.activityType = running ? .running : .walking
-        config.locationType = .indoor
+        config.activityType = outdoorIntervals ? .highIntensityIntervalTraining : (running ? .running : .walking)
+        config.locationType = outdoorIntervals ? .outdoor : .indoor
         linkState = .launching
         healthStore.startWatchApp(with: config) { [weak self] ok, error in
             DispatchQueue.main.async {

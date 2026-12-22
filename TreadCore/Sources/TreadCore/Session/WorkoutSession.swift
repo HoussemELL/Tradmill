@@ -151,8 +151,9 @@ public final class WorkoutSession {
         self.wallClock = wallClock
         self.engine = ProgramEngine(schedule: program?.schedule ?? [])
         self.startMonotonic = clock()
-        self.record = SessionRecord(startDate: wallClock(), program: program, treadmillName: treadmillName,
-                                    profileID: controller.profile.id, simulated: simulated)
+        let free = program?.isTreadmillFree == true
+        self.record = SessionRecord(startDate: wallClock(), program: program, treadmillName: free ? nil : treadmillName,
+                                    profileID: free ? nil : controller.profile.id, simulated: free ? false : simulated)
         self.record.zoneSettings = settings.zones
         self.steps = StepTracker(estimationEnabled: settings.stepEstimationEnabled, strideLengthMeters: settings.strideLengthMeters)
         self.alerts = ZoneAlertDebouncer(dwell: settings.zoneAlertDwell, cooldown: settings.zoneAlertCooldown)
@@ -204,6 +205,15 @@ public final class WorkoutSession {
     /// La phase en cours est pilotée par la FC.
     public var isAutoPhase: Bool { engine.currentPhase?.phase.isAuto == true }
 
+    /// Séance guidée sans tapis (dehors) : aucune commande ni télémétrie du tapis.
+    public var isTreadmillFree: Bool { program?.isTreadmillFree == true }
+
+    /// Phase en cours à terminer par l'utilisateur (accélération).
+    public var isOpenPhase: Bool { status == .running && engine.currentPhase?.phase.isOpenEnded == true }
+
+    /// Accélérations validées / prévues (séance sans tapis).
+    public var repetitionsDone: Int { (record.phaseSpans ?? []).filter { $0.validated == true }.count }
+
     public var isFreeRun: Bool { engine.isFreeRun }
 
     /// Pente utilisée pour les calories : mesure du tapis, sinon son inclinaison fixe déclarée
@@ -217,6 +227,19 @@ public final class WorkoutSession {
 
     public func start() -> Result<Void, ControllerError> {
         guard status == .ready else { return .failure(.invalidState("séance déjà démarrée")) }
+        if isTreadmillFree, let p = program {
+            if let first = ProgramValidator.validateStructure(p).first(where: { $0.severity == .error }) {
+                return .failure(.outOfRange("\(first.phaseName ?? p.name) : \(first.message)"))
+            }
+            // Aucune commande au tapis : le chrono démarre tout de suite.
+            let now = clock()
+            status = .running
+            record.beltStartDate = record.date(at: now - startMonotonic)
+            event(.start, "Démarrage — \(p.name) (séance sans tapis, aucune commande envoyée au tapis)")
+            handle(engineEvents: engine.start(at: now))
+            changed()
+            return .success(())
+        }
         if let p = program {
             let issues = ProgramValidator.validate(p, against: controller.capabilities).filter { $0.severity == .error }
             if let first = issues.first {
@@ -241,7 +264,7 @@ public final class WorkoutSession {
         case .running, .starting, .resuming: break
         default: return
         }
-        if case let .failure(e) = controller.pause() {
+        if !isTreadmillFree, case let .failure(e) = controller.pause() {
             message = "Pause logicielle impossible (\(e)). Utilisez le bouton ou la clé de sécurité du tapis."
             log.log(.warning, message!)
         }
@@ -250,6 +273,15 @@ public final class WorkoutSession {
 
     public func resume() -> Result<Void, ControllerError> {
         guard case .paused = status else { return .failure(.invalidState("la séance n'est pas en pause")) }
+        if isTreadmillFree {
+            let now = clock()
+            status = .running
+            if let p = pauseStartedAt { record.pausedSeconds += now - p; pauseStartedAt = nil }
+            event(.resume, "Reprise")
+            handle(engineEvents: engine.resume(at: now))
+            changed()
+            return .success(())
+        }
         let t = effectiveTargets
         let r = controller.resume(targetSpeed: t.speed, targetIncline: controller.capabilities.supportsInclinationControl ? t.incline : nil)
         if case .success = r {
@@ -265,6 +297,11 @@ public final class WorkoutSession {
     /// Arrête le tapis (si possible) et termine la séance.
     public func stop() {
         guard status != .finished else { return }
+        if isTreadmillFree {
+            event(.stop, "Fin de séance")
+            finish()
+            return
+        }
         if case let .failure(e) = controller.stop() {
             message = "Arrêt logiciel impossible (\(e)). Arrêtez le tapis avec son bouton ou la clé de sécurité."
             log.log(.warning, message!)
@@ -283,6 +320,22 @@ public final class WorkoutSession {
         event(.phaseSkipped, "Phase « \(from) » passée manuellement")
         handle(engineEvents: events)
         changed()
+    }
+
+    /// « Accélération terminée » : clôt la phase en cours (validée) et démarre la suivante. Ne
+    /// compte pas comme une phase passée : la séance reste comparable.
+    @discardableResult
+    public func completeOpenPhase() -> Bool {
+        guard isOpenPhase, let sp = engine.currentPhase else { return false }
+        let elapsed = position.phaseElapsed
+        if var spans = record.phaseSpans, let last = spans.indices.last, spans[last].index == sp.index {
+            spans[last].validated = true
+            record.phaseSpans = spans
+        }
+        event(.repetition, String(format: "%@ validée (%.1f s)", sp.displayName, elapsed))
+        handle(engineEvents: engine.skipToNextPhase(at: clock()))
+        changed()
+        return true
     }
 
     /// Modification manuelle : remplace la consigne jusqu'au prochain palier. Toujours prioritaire :
@@ -345,6 +398,8 @@ public final class WorkoutSession {
 
     /// Télémétrie décodée (brancher sur `controller.onTelemetry`).
     public func handleTelemetry(_ d: TreadmillData, at now: TimeInterval) {
+        // Séance sans tapis : un tapis resté connecté n'apporte ni distance, ni pas, ni FC.
+        if isTreadmillFree { return }
         var counterDelta: Double?
         if let raw = d.totalDistanceMeters {
             hasDistanceCounter = true
@@ -386,6 +441,8 @@ public final class WorkoutSession {
     }
 
     public func handle(controllerEvent e: ControllerEvent) {
+        // Séance sans tapis : les événements du tapis (connexion perdue…) ne la concernent pas.
+        if isTreadmillFree { return }
         switch e {
         case let .linkLost(wasActive):
             steps.markDiscontinuity()
@@ -458,7 +515,7 @@ public final class WorkoutSession {
             runAutopilot(now: now)
             driveProgramSpeed(now: now)
         }
-        if status == .running, let w = settings.weightKg, let last = lastTickAt, let v = controller.telemetry.speedKmh,
+        if status == .running, !isTreadmillFree, let w = settings.weightKg, let last = lastTickAt, let v = controller.telemetry.speedKmh,
            controller.telemetry.isFresh(now: now) {
             estimatedKcal += EnergyEstimator.kcalPerMinute(speedKmh: v, gradePercent: currentGradePercent, weightKg: w)
                 * max(0, min(now - last, 5)) / 60
@@ -521,7 +578,7 @@ public final class WorkoutSession {
         record.endDate = wallClock()
         record.revision = 1
         finishedAt = now
-        if !controller.isMoving && record.beltStartDate != nil {
+        if (isTreadmillFree || !controller.isMoving) && record.beltStartDate != nil {
             beltStoppedAt = now
             record.beltStopDate = record.date(at: now - startMonotonic)
             record.zoneSeconds = SessionAnalysis.zoneSeconds(record, zones: settings.zones)
@@ -614,8 +671,10 @@ public final class WorkoutSession {
                     let names = skipped.map { engine.schedule[$0].displayName }.joined(separator: ", ")
                     event(.phaseSkipped, "Phases écoulées sans être appliquées (app suspendue ?) : \(names)")
                 }
-                event(.phaseChange, String(format: "%@ — %.1f km/h, %.0f %%", sp.displayName, sp.phase.speedKmh, sp.phase.inclinePercent))
+                event(.phaseChange, isTreadmillFree ? sp.displayName
+                      : String(format: "%@ — %.1f km/h, %.0f %%", sp.displayName, sp.phase.speedKmh, sp.phase.inclinePercent))
                 let now = clock()
+                closeOpenPhaseUnvalidated()
                 closePhaseSpan(at: now)
                 if record.phaseSpans == nil { record.phaseSpans = [] }
                 record.phaseSpans?.append(PhaseSpan(index: index, name: sp.displayName, kind: sp.phase.kind,
@@ -638,16 +697,28 @@ public final class WorkoutSession {
                 }
                 applyPhaseTargets(sp.phase)
             case .finished:
+                closeOpenPhaseUnvalidated()
                 event(.info, "Programme terminé")
-                if settings.stopTreadmillAtProgramEnd {
+                // Sans tapis, rien ne continue après le programme : la séance se termine.
+                if settings.stopTreadmillAtProgramEnd || isTreadmillFree {
                     stop()
                 }
             }
         }
     }
 
+    /// Accélération arrivée à sa durée maximale sans validation : notée comme non validée.
+    private func closeOpenPhaseUnvalidated() {
+        guard var spans = record.phaseSpans, let last = spans.indices.last, spans[last].end == nil,
+              spans[last].validated == nil, let i = engine.schedule.indices.first(where: { $0 == spans[last].index }),
+              engine.schedule[i].phase.isOpenEnded else { return }
+        spans[last].validated = false
+        record.phaseSpans = spans
+        event(.repetition, "\(spans[last].name) non validée (durée maximale atteinte)")
+    }
+
     private func applyPhaseTargets(_ p: ProgramPhase) {
-        guard status == .running else { return }
+        guard status == .running, !isTreadmillFree else { return }
         driveProgramSpeed(now: clock())
         // N'envoie que ce qui change par rapport à la consigne déjà demandée (pas de doublon).
         if controller.capabilities.supportsInclinationControl,
@@ -662,7 +733,7 @@ public final class WorkoutSession {
     /// Transitions progressives : un écart supérieur à `maxSpeedStepKmh` est franchi par paliers,
     /// chaque palier partant quand la vitesse mesurée a rejoint le précédent (ou après 6 s).
     private func driveProgramSpeed(now: TimeInterval) {
-        guard status == .running, let p = engine.currentPhase?.phase, manualOverride?.speed == nil,
+        guard status == .running, !isTreadmillFree, let p = engine.currentPhase?.phase, manualOverride?.speed == nil,
               !controller.isSettlingInitialSpeed else { return }
         let desired = programSpeed(for: p)
         let current = controller.speed.requested
@@ -750,7 +821,7 @@ public final class WorkoutSession {
 
     private func appendSample(now: TimeInterval) {
         let tel = controller.telemetry
-        let fresh = tel.isFresh(now: now)
+        let fresh = tel.isFresh(now: now) && !isTreadmillFree
         let hr = heartRate.status(now: now)
         let t = effectiveTargets
         record.samples.append(SessionSample(
@@ -758,8 +829,8 @@ public final class WorkoutSession {
             active: engine.activeElapsed(at: now),
             speed: fresh ? tel.speedKmh : nil,
             incline: fresh ? tel.inclinePercent : nil,
-            targetSpeed: status == .running ? t.speed : nil,
-            targetIncline: status == .running && controller.capabilities.supportsInclinationControl ? t.incline : nil,
+            targetSpeed: status == .running && !isTreadmillFree ? t.speed : nil,
+            targetIncline: status == .running && !isTreadmillFree && controller.capabilities.supportsInclinationControl ? t.incline : nil,
             hr: hr.liveBPM,
             hrSource: hr.liveBPM != nil ? heartRate.activeSource : nil,
             zone: currentZone,
@@ -767,7 +838,7 @@ public final class WorkoutSession {
             steps: steps.value,
             phase: engine.currentIndex,
             paused: status != .running,
-            energy: hasEnergyCounter ? energyCounter.sessionTotal : nil))
+            energy: hasEnergyCounter && !isTreadmillFree ? energyCounter.sessionTotal : nil))
     }
 
     private func event(_ kind: SessionEvent.Kind, _ detail: String) {

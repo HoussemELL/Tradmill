@@ -49,6 +49,15 @@ struct AppSettings: Codable, Equatable {
     var didRepairStepJumps: Bool?
     /// Longueur de pas personnelle apprise sur les séances où les pas mesurés sont cohérents.
     var stepCalibration: StepCalibration?
+    /// Niveau et vitesse d'effort choisis pour les programmes à niveaux (clé : `templateID`, sinon
+    /// identifiant du programme), repris pour un lancement depuis la montre.
+    var programChoices: [String: ProgramChoice]?
+}
+
+/// Niveau et vitesse d'effort choisis avant le départ.
+struct ProgramChoice: Codable, Equatable {
+    var level: Int?
+    var effortSpeedKmh: Double?
 }
 
 final class SettingsStore {

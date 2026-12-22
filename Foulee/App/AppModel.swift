@@ -48,6 +48,8 @@ final class AppModel {
     /// Retour affiché sur la montre (ex. reprise refusée), pendant quelques secondes.
     @ObservationIgnored private var watchFeedback: (text: String, until: TimeInterval)?
     @ObservationIgnored private var watchCatalog: (fingerprint: String, programs: [WatchProgramSummary])?
+    /// Signaux vocaux et vibrations d'une séance sans tapis (créés sur le fil principal).
+    @ObservationIgnored private var guidedCues: AnyObject?
     /// Bandeau d'information (ex. séance lancée depuis la montre).
     var notice: String?
     /// Base de données inaccessible : l'app tourne sans rien enregistrer.
@@ -144,14 +146,43 @@ final class AppModel {
     // MARK: - Montre : catalogue, démarrage, commandes
 
     /// Contexte publié pour la montre : programmes (dans l'ordre de l'iPhone), tapis, séance.
+    // MARK: - Programmes à niveaux
+
+    private func choiceKey(_ p: WorkoutProgram) -> String { p.templateID ?? p.id.uuidString }
+
+    func programChoice(for p: WorkoutProgram) -> ProgramChoice {
+        settings.programChoices?[choiceKey(p)] ?? ProgramChoice()
+    }
+
+    func setProgramChoice(_ c: ProgramChoice, for p: WorkoutProgram) {
+        var all = settings.programChoices ?? [:]
+        all[choiceKey(p)] = c
+        settings.programChoices = all
+    }
+
+    /// Maximum du tapis connecté (borne la vitesse d'effort), nil sans tapis.
+    var treadmillMaxSpeed: Double? {
+        treadmill.connection.isReady ? treadmill.capabilities.speed.maxKmh : nil
+    }
+
+    /// Programme tel qu'il sera lancé : niveau et vitesse d'effort choisis (sinon proposés),
+    /// vitesse bornée au maximum du tapis connecté.
+    func configuredForLaunch(_ p: WorkoutProgram) -> WorkoutProgram {
+        let c = programChoice(for: p)
+        return p.configured(level: c.level, effortSpeedKmh: c.effortSpeedKmh, treadmillMaxKmh: treadmillMaxSpeed)
+    }
+
     func watchContext() -> WatchPhoneContext {
         let tm = treadmill
         let brief = WatchTreadmillBrief(name: tm.deviceName, ready: tm.connection.isReady && tm.beltState != .linkLost,
                                         simulated: tm.isSimulated, label: tm.connection.label)
         let active = hasActiveSession ? sessionService?.session.record : nil
-        let fp = dataStore.programsFingerprint()
+        // Le catalogue de la montre montre les programmes tels qu'ils seront lancés (niveau choisi).
+        let choices = (settings.programChoices ?? [:]).sorted { $0.key < $1.key }
+            .map { "\($0.key)=\($0.value.level ?? 0)/\($0.value.effortSpeedKmh ?? 0)" }.joined(separator: ",")
+        let fp = dataStore.programsFingerprint() + "|\(choices)|\(treadmillMaxSpeed ?? 0)"
         if watchCatalog?.fingerprint != fp {
-            watchCatalog = (fp, dataStore.allPrograms().map(WatchProgramSummary.init))
+            watchCatalog = (fp, dataStore.allPrograms().map { WatchProgramSummary(configuredForLaunch($0)) })
         }
         return WatchPhoneContext(programs: watchCatalog?.programs ?? [], treadmill: brief,
                                  activeSessionID: active?.id, activeProgramName: active?.title,
@@ -171,7 +202,8 @@ final class AppModel {
     private func handleWatchStart(_ r: WatchStartRequest) {
         guard !handledStartRequests.contains(r.requestID) else { return }
         handledStartRequests.insert(r.requestID)
-        if !treadmill.connection.isReady && !hasActiveSession {
+        let treadmillFree = r.programID.flatMap { id in dataStore.allPrograms().first { $0.id == id } }?.isTreadmillFree == true
+        if !treadmill.connection.isReady && !hasActiveSession && !treadmillFree {
             connectRememberedDevices()
             pendingWatchStart = (r, MonotonicClock.now() + 12)
             log.log(.watch, "Démarrage Watch : attente de la connexion du tapis")
@@ -189,7 +221,7 @@ final class AppModel {
     }
 
     private func completeWatchStart(_ r: WatchStartRequest) {
-        let decision = WatchStartPolicy.evaluate(r, now: Date(), programs: dataStore.allPrograms(),
+        let decision = WatchStartPolicy.evaluate(r, now: Date(), programs: dataStore.allPrograms().map(configuredForLaunch),
                                                  treadmillReady: treadmill.connection.isReady,
                                                  sessionActive: hasActiveSession, diagnosticRunning: isDiagnosticRunning,
                                                  capabilities: treadmill.capabilities)
@@ -245,8 +277,10 @@ final class AppModel {
         case .stop:
             if s.session.status != .finished { stopSession() }
         case .resumeAutopilot: s.session.resumeAutopilot()
+        case .completePhase:
+            if s.session.completeOpenPhase() { log.log(.watch, "Accélération terminée (depuis la Watch)") }
         case .setSpeed:
-            guard let v = speedKmh, s.session.status != .finished, s.session.status != .ready else { break }
+            guard let v = speedKmh, s.session.status != .finished, s.session.status != .ready, !s.session.isTreadmillFree else { break }
             switch s.session.setManualSpeed(v) {
             case .success:
                 log.log(.watch, String(format: "Vitesse demandée depuis la Watch : %.1f km/h", v))
@@ -328,6 +362,11 @@ final class AppModel {
         let driven = sessionService.map { $0.session.status != .finished } ?? false
         treadmill.tick(drivenBySession: driven)
         sessionService?.tick()
+        MainActor.assumeIsolated {
+            let cues = (guidedCues as? GuidedCues) ?? GuidedCues()
+            guidedCues = cues
+            cues.update(sessionService?.session)
+        }
         sendWatchStatus()
         publishWatchContext()
         checkPendingWatchStart()
@@ -419,7 +458,8 @@ final class AppModel {
                                metadata: .workoutMetadata(standard: std, foulee: meta))
             if !fromWatch && settings.startWatchWorkoutWithSession && watch.isWatchPaired && !watch.watchWorkoutActive {
                 launchWatchWorkoutWithRetry(sessionID: s.session.record.id,
-                                            running: s.program?.suggestsRunning ?? (s.session.effectiveTargets.speed >= 8))
+                                            running: s.program?.suggestsRunning ?? (s.session.effectiveTargets.speed >= 8),
+                                            outdoorIntervals: s.session.isTreadmillFree)
             }
             s.saveCheckpoint()
             updateIdleTimer()
@@ -433,15 +473,15 @@ final class AppModel {
     /// Lance l'exercice de la montre ; s'il ne tourne toujours pas après 12 s puis 40 s (montre
     /// verrouillée, poignet baissé, lancement perdu), nouvel essai. Au-delà, un bandeau demande
     /// d'ouvrir Foulée sur la montre : elle démarre alors seule l'enregistrement de la séance.
-    private func launchWatchWorkoutWithRetry(sessionID: UUID, running: Bool) {
-        watch.launchWatchWorkout(running: running)
+    private func launchWatchWorkoutWithRetry(sessionID: UUID, running: Bool, outdoorIntervals: Bool = false) {
+        watch.launchWatchWorkout(running: running, outdoorIntervals: outdoorIntervals)
         Task { @MainActor [weak self] in
             for (attempt, delay) in [(2, 12.0), (3, 28.0)] {
                 try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
                 guard let self, self.hasActiveSession, self.sessionService?.session.record.id == sessionID else { return }
                 if self.watch.watchWorkoutActive { return }
                 self.log.log(.watch, "Exercice Watch toujours absent : nouvel essai de lancement (\(attempt))")
-                self.watch.launchWatchWorkout(running: running)
+                self.watch.launchWatchWorkout(running: running, outdoorIntervals: outdoorIntervals)
             }
             try? await Task.sleep(nanoseconds: 15_000_000_000)
             guard let self, self.hasActiveSession, self.sessionService?.session.record.id == sessionID,
@@ -921,11 +961,17 @@ final class AppModel {
     /// supprimés par l'utilisateur non réinstallés, programmes personnels intacts.
     private func seedTemplatesIfNeeded() {
         let installedRevision = settings.templatesRevision ?? (settings.seededTemplateIDs == nil ? 0 : 1)
-        let plan = TemplateLibrary.plan(installed: dataStore.allPrograms(), seededIDs: settings.seededTemplateIDs ?? [],
+        let installed = dataStore.allPrograms()
+        let plan = TemplateLibrary.plan(installed: installed, seededIDs: settings.seededTemplateIDs ?? [],
                                         installedRevision: installedRevision)
         plan.upserts.forEach { dataStore.upsert($0) }
+        // Programmes retirés du catalogue : seule leur fiche est supprimée ; les séances de
+        // l'historique gardent leur propre copie du programme (statistiques et Santé intacts).
         plan.removals.forEach { dataStore.deleteProgram(id: $0) }
-        if !plan.removals.isEmpty { log.log(.info, "\(plan.removals.count) ancien(s) programme(s) de la première version retiré(s)") }
+        if !plan.removals.isEmpty {
+            let names = installed.filter { plan.removals.contains($0.id) }.map(\.name)
+            log.log(.info, "Programmes retirés du catalogue : \(names.joined(separator: ", ")) (historique conservé)")
+        }
         if !plan.updatedNames.isEmpty { log.log(.info, "Programmes mis à jour : \(plan.updatedNames.joined(separator: ", "))") }
         if !plan.addedNames.isEmpty { log.log(.info, "Programmes ajoutés : \(plan.addedNames.joined(separator: ", "))") }
         settings.seededTemplateIDs = plan.seededIDs

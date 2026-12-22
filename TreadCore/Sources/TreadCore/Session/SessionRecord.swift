@@ -56,9 +56,13 @@ public struct PhaseSpan: Codable, Equatable, Sendable {
     public var targetZone: Int?
     /// Vitesse de fin d'une phase progressive.
     public var endSpeedKmh: Double?
+    /// Phase terminée par l'utilisateur (accélération d'une séance sans tapis) : vrai si validée,
+    /// faux si la durée maximale a été atteinte sans validation.
+    public var validated: Bool?
 
     public init(index: Int, name: String, kind: PhaseKind, targetSpeedKmh: Double, targetInclinePercent: Double,
-                start: Double, end: Double? = nil, auto: Bool? = nil, targetZone: Int? = nil, endSpeedKmh: Double? = nil) {
+                start: Double, end: Double? = nil, auto: Bool? = nil, targetZone: Int? = nil, endSpeedKmh: Double? = nil,
+                validated: Bool? = nil) {
         self.index = index
         self.name = name
         self.kind = kind
@@ -69,6 +73,7 @@ public struct PhaseSpan: Codable, Equatable, Sendable {
         self.auto = auto
         self.targetZone = targetZone
         self.endSpeedKmh = endSpeedKmh
+        self.validated = validated
     }
 }
 
@@ -108,6 +113,8 @@ public struct SessionEvent: Codable, Equatable, Sendable {
         case hrSourceChanged, zoneAlert
         case recovered, info
         case autoAdjust, autoSafety
+        /// Accélération validée (ou non) dans une séance sans tapis.
+        case repetition
     }
 
     public var t: Double

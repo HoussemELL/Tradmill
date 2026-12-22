@@ -15,6 +15,15 @@ public enum ProgramTemplateID {
     public static let footballEndurance1 = "foulee.football-endurance-1"
     public static let footballEndurance2 = "foulee.football-endurance-2"
     public static let footballEndurance3 = "foulee.football-endurance-3"
+    public static let footballEnergyRecovery = "foulee.football-energy-recovery"
+    public static let footballRSA = "foulee.football-rsa"
+
+    /// Programmes prédéfinis retirés du catalogue en révision 10 : retirés des installations
+    /// existantes (l'historique garde sa copie de chaque programme), jamais réinstallés.
+    public static let retiredInRevision10: Set<String> = [
+        zone2Endurance, intervalRun911, hiitRun11, inclineWalk, postMealWalk,
+        footballEndurance1, footballEndurance2, footballEndurance3,
+    ]
 }
 
 public extension WorkoutProgram {
@@ -34,7 +43,18 @@ public extension WorkoutProgram {
     /// 9 : Zone 2 Endurance v5 — bloc de 20 min en 10 min à 8,5 km/h puis 10 min à 8,0 km/h : à 7 km/h,
     ///     la FC restait en zone 1 (séance du 29/11, moyenne 125) ; 8,5 pour entrer en zone 2, 8,0
     ///     ensuite pour compenser la dérive de la FC (Zone 2 Auto du 01/12 : 9 → 8,2 km/h en fin de bloc).
-    static let templatesRevision = 9
+    /// 10 : catalogue réduit à Zone 2 Auto, Cardio Baseline, Football – Energy Recovery (niveaux 1 à 3,
+    ///     vitesse d'effort réglable) et Football – RSA (dehors, sans tapis). Les autres programmes
+    ///     prédéfinis et les programmes personnels nommés dans `retiredProgramNames` sont retirés ;
+    ///     les programmes personnels restants (ex. « 12 min rapide ») sont conservés.
+    static let templatesRevision = 10
+
+    /// Programmes personnels (sans `templateID`) retirés en révision 10, par nom exact.
+    static let retiredProgramNames: Set<String> = [
+        "HIIT perso", "Marche active 30 min", "Intervalles marche/course", "Collines",
+        "Zone 2 Endurance", "Interval Run 9/11", "HIIT Run 11", "Brisk Walk", "Incline Walk", "Post-Meal Walk",
+        "Football Endurance · Niveau 1", "Football Endurance · Niveau 2", "Football Endurance · Niveau 3",
+    ]
 
     /// Programmes installés par la toute première version (avant les identifiants de modèle),
     /// remplacés par la bibliothèque actuelle. Retirés seulement s'ils sont restés intacts.
@@ -68,10 +88,16 @@ public extension WorkoutProgram {
     /// Inclinaison de tous les programmes prédéfinis (à plat).
     static let templateIncline = 0.0
 
-    /// Ordre d'affichage : programme principal d'endurance d'abord, progressions ensuite.
+    /// Catalogue (ordre d'affichage) : endurance, puis préparation football.
     static var templates: [WorkoutProgram] {
-        [zone2Auto, cardioBaseline, zone2Endurance, intervalRun911, footballEndurance1, footballEndurance2,
-         footballEndurance3, hiitRun11, inclineWalk, postMealWalk]
+        [zone2Auto, cardioBaseline, footballEnergyRecovery, footballRSA]
+    }
+
+    /// Anciens programmes prédéfinis, retirés du catalogue (révision 10) : définitions gardées pour
+    /// relire l'historique et pour les tests, jamais installées.
+    static var retiredTemplates: [WorkoutProgram] {
+        [zone2Endurance, intervalRun911, footballEndurance1, footballEndurance2, footballEndurance3,
+         hiitRun11, inclineWalk, postMealWalk]
     }
 
     static func template(id: String) -> WorkoutProgram? {
@@ -180,7 +206,67 @@ public extension WorkoutProgram {
             ], templateID: ProgramTemplateID.zone2Auto, locked: true, protocolVersion: 5)
     }
 
-    // MARK: - Football Endurance (3 niveaux)
+    // MARK: - Football – Energy Recovery (niveaux 1 à 3)
+
+    static var footballEnergyRecovery: WorkoutProgram {
+        WorkoutProgram(name: "Football – Energy Recovery", notes: """
+            Préparation football sur tapis : efforts intenses de 2 min suivis d'1 min de récupération active, \
+            pour travailler la capacité aérobie des muscles, la récupération entre les efforts et la résistance à \
+            la fatigue. Niveau 1 : 4 répétitions (27 min) ; niveau 2 : 5 (30 min) ; niveau 3 : 6 (33 min, \
+            confirmation demandée). Vitesse d'effort réglable avant le départ (14 km/h proposés, jamais au-delà \
+            du maximum du tapis) ; les changements de vitesse se font par paliers.
+            """, items: [
+                .phase(.init(name: "Échauffement 1", kind: .warmup, durationSeconds: min(3), speedKmh: 5.0, inclinePercent: flat)),
+                .phase(.init(name: "Échauffement 2", kind: .warmup, durationSeconds: min(3), speedKmh: 7.0, inclinePercent: flat)),
+                .phase(.init(name: "Échauffement 3", kind: .warmup, durationSeconds: min(4), speedKmh: 9.0, inclinePercent: flat)),
+                .block(.init(name: "Répétitions", repeatCount: 4, phases: [
+                    .init(name: "Effort intense", kind: .work, durationSeconds: min(2), speedKmh: 14.0, inclinePercent: flat),
+                    .init(name: "Récupération active", kind: .recovery, durationSeconds: min(1), speedKmh: 5.0, inclinePercent: flat),
+                ])),
+                .phase(.init(name: "Retour au calme", kind: .cooldown, durationSeconds: min(5), speedKmh: 4.0, inclinePercent: flat)),
+            ], templateID: ProgramTemplateID.footballEnergyRecovery, locked: true, protocolVersion: 1, level: 1,
+            variants: ProgramVariants(levels: [.init(level: 1, repeatCount: 4), .init(level: 2, repeatCount: 5),
+                                               .init(level: 3, repeatCount: 6, advanced: true)],
+                                      defaultLevel: 1, blockName: "Répétitions",
+                                      workSpeed: .init(defaultKmh: 14.0, minKmh: 8.0, maxKmh: 20.0, stepKmh: 0.5)))
+    }
+
+    // MARK: - Football – RSA (dehors, sans tapis)
+
+    /// Durée maximale d'une accélération non validée (s) : au-delà, la récupération démarre seule.
+    public static let rsaSprintMaxSeconds = 15
+
+    static var footballRSA: WorkoutProgram {
+        var items: [ProgramItem] = [
+            .phase(.init(name: "Échauffement progressif", kind: .warmup, durationSeconds: min(10), speedKmh: 7.0, inclinePercent: flat)),
+        ]
+        for set in 1...2 {
+            for rep in 1...5 {
+                items.append(.phase(.init(name: "Accélération \(rep)/5 · série \(set)/2", kind: .work,
+                                          durationSeconds: rsaSprintMaxSeconds, speedKmh: 20.0, inclinePercent: flat,
+                                          openEnded: true)))
+                if rep < 5 {
+                    items.append(.phase(.init(name: "Récupération", kind: .recovery, durationSeconds: 40, speedKmh: 4.0,
+                                              inclinePercent: flat)))
+                }
+            }
+            if set < 2 {
+                items.append(.phase(.init(name: "Récupération entre séries", kind: .recovery, durationSeconds: min(3),
+                                          speedKmh: 4.0, inclinePercent: flat)))
+            }
+        }
+        items.append(.phase(.init(name: "Retour au calme", kind: .cooldown, durationSeconds: min(5), speedKmh: 5.0, inclinePercent: flat)))
+        return WorkoutProgram(name: "Football – RSA", notes: """
+            Repeated Sprint Ability, dehors et sans tapis : répéter des accélérations explosives avec des \
+            récupérations courtes. Après 10 min d'échauffement progressif, 2 séries de 5 accélérations de 15 à \
+            20 m, rapides mais pas au maximum ; appuyez sur « Accélération terminée » à la fin de chacune \
+            (iPhone ou montre) : la récupération de 40 s démarre alors (3 min entre les séries). Signaux sonores \
+            et vibrations à chaque changement. Aucune commande n'est envoyée au tapis ; FC de l'Apple Watch.
+            """, items: items, templateID: ProgramTemplateID.footballRSA, locked: true, protocolVersion: 1,
+            treadmillFree: true)
+    }
+
+    // MARK: - Football Endurance (3 niveaux, retiré en révision 10)
 
     /// Échauffement commun (10 min).
     private static var footballWarmup: [ProgramItem] {
@@ -255,7 +341,7 @@ public enum TemplateLibrary {
     static func sameDefinition(_ a: WorkoutProgram, _ b: WorkoutProgram) -> Bool {
         a.protocolSignature == b.protocolSignature && a.name == b.name && a.notes == b.notes
             && a.isLocked == b.isLocked && a.protocolVersion == b.protocolVersion && a.level == b.level
-            && a.isAdvanced == b.isAdvanced
+            && a.isAdvanced == b.isAdvanced && a.variants == b.variants && a.isTreadmillFree == b.isTreadmillFree
     }
 
     public static func plan(installed: [WorkoutProgram], seededIDs: [String], installedRevision: Int,
@@ -287,9 +373,22 @@ public enum TemplateLibrary {
         // Anciens programmes de la première version : retirés seulement si nom et déroulé sont
         // exactement ceux d'origine (une version modifiée par l'utilisateur est conservée).
         var removals: [UUID] = []
+        // Révision 10 : catalogue réduit. Les programmes prédéfinis retirés et les programmes
+        // personnels nommés dans `retiredProgramNames` sont supprimés (l'historique garde sa copie de
+        // chaque programme) ; les autres programmes personnels ne sont jamais touchés.
+        if installedRevision < 10 {
+            for p in installed {
+                if let t = p.templateID, ProgramTemplateID.retiredInRevision10.contains(t) {
+                    removals.append(p.id)
+                } else if p.templateID == nil,
+                          WorkoutProgram.retiredProgramNames.contains(p.name.trimmingCharacters(in: .whitespacesAndNewlines)) {
+                    removals.append(p.id)
+                }
+            }
+        }
         if installedRevision < 3 {
             let legacy = Dictionary(uniqueKeysWithValues: WorkoutProgram.legacyTemplates.map { ($0.name, $0.protocolSignature) })
-            for p in installed where p.templateID == nil && legacy[p.name] == p.protocolSignature {
+            for p in installed where p.templateID == nil && legacy[p.name] == p.protocolSignature && !removals.contains(p.id) {
                 removals.append(p.id)
             }
         }

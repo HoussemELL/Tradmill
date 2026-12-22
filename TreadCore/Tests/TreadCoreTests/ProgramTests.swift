@@ -201,8 +201,10 @@ final class ProgramTests: XCTestCase {
     }
 
     func testTemplatesAreValidForURTM047() {
+        let caps = TreadmillProfile.urtm047.fallbackCapabilities
         for t in WorkoutProgram.templates {
-            XCTAssertTrue(ProgramValidator.validate(t, against: TreadmillProfile.urtm047.fallbackCapabilities).isEmpty, t.name)
+            // Tel que lancé : vitesse d'effort ramenée au maximum du tapis.
+            XCTAssertTrue(ProgramValidator.validate(t.configured(treadmillMaxKmh: caps.speed.maxKmh), against: caps).isEmpty, t.name)
         }
     }
 }

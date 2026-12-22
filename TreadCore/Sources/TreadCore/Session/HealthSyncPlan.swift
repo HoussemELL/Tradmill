@@ -52,7 +52,7 @@ public struct StandardWorkoutMetadata: Codable, Equatable, Sendable {
     public var syncIdentifier: String
     /// HKMetadataKeySyncVersion.
     public var syncVersion: Int
-    /// HKMetadataKeyIndoorWorkout (toujours vrai : tapis).
+    /// HKMetadataKeyIndoorWorkout (vrai sur tapis ; faux pour une séance sans tapis, dehors).
     public var indoor: Bool
 }
 
@@ -155,7 +155,7 @@ public struct HealthWritePlan: Equatable, Sendable {
         var plan = HealthWritePlan(owner: .none, reason: "", activityType: activityType(r), start: start, end: end,
                                    pauses: pauses,
                                    standard: StandardWorkoutMetadata(syncIdentifier: r.id.uuidString,
-                                                                     syncVersion: max(r.revision ?? 1, 1), indoor: true))
+                                                                     syncVersion: max(r.revision ?? 1, 1), indoor: isIndoor(r)))
         plan.fouleeMetadata = fouleeMetadata(r)
         plan.sampleMetadata = [FouleeMetadataKey.sessionID: .string(r.id.uuidString)]
         let tooShort = plan.activeDuration < minimumActiveSeconds
@@ -191,9 +191,12 @@ public struct HealthWritePlan: Equatable, Sendable {
 
     /// Métadonnées à poser sur la séance de la Watch quand elle est propriétaire.
     public static func watchMetadata(record r: SessionRecord) -> (StandardWorkoutMetadata, [String: MetadataValue]) {
-        (StandardWorkoutMetadata(syncIdentifier: r.id.uuidString, syncVersion: max(r.revision ?? 1, 1), indoor: true),
+        (StandardWorkoutMetadata(syncIdentifier: r.id.uuidString, syncVersion: max(r.revision ?? 1, 1), indoor: isIndoor(r)),
          fouleeMetadata(r))
     }
+
+    /// Séance en intérieur (tapis), sauf une séance sans tapis (dehors).
+    public static func isIndoor(_ r: SessionRecord) -> Bool { r.program?.isTreadmillFree != true }
 
     // MARK: - Règles
 
@@ -240,6 +243,8 @@ public struct HealthWritePlan: Equatable, Sendable {
 
     public static func activityType(_ r: SessionRecord) -> HealthActivityType {
         if let o = r.activityTypeOverride { return o }
+        // Séance sans tapis (sprints répétés dehors) : pas de vitesse mesurée, fractionné.
+        if r.program?.isTreadmillFree == true { return .hiit }
         if isIntervalProgram(r.program) { return .hiit }
         var fast = 0.0, total = 0.0
         for (i, s) in r.samples.enumerated() where !s.paused {
@@ -510,7 +515,7 @@ public struct HealthWriteReport: Codable, Equatable, Sendable {
         let iso = ISO8601DateFormatter()
         var lines = ["Propriétaire : \(owner.rawValue) — \(reason)", "Résultat : \(outcome)"]
         if let u = workoutUUID { lines.append("HKWorkout : \(u)") }
-        lines.append("Type : \(activityType.label) · intérieur")
+        lines.append("Type : \(activityType.label) · \(standard.indoor ? "intérieur" : "extérieur")")
         lines.append("Début (bande) : \(iso.string(from: start)) · fin : \(iso.string(from: end))")
         lines.append(String(format: "Durée hors pauses : %.0f s · pauses : %d", activeDurationSeconds, pauses.count))
         lines.append("SyncIdentifier = ExternalUUID = \(standard.syncIdentifier) · SyncVersion = \(standard.syncVersion)")

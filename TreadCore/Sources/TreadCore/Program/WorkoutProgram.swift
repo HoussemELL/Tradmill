@@ -31,10 +31,13 @@ public struct ProgramPhase: Codable, Identifiable, Equatable, Hashable, Sendable
     /// Phase dont la vitesse est réglée automatiquement par la FC (programme « Zone 2 auto »).
     /// `speedKmh` vaut alors la vitesse de départ. Seules ces phases pilotent le tapis par la FC.
     public var autoSpeed: AutoSpeedSettings?
+    /// Phase terminée par l'utilisateur (« accélération terminée ») dans une séance sans tapis ;
+    /// `durationSeconds` est alors la durée maximale, au-delà de laquelle la phase suivante démarre.
+    public var openEnded: Bool?
 
     public init(id: UUID = UUID(), name: String, kind: PhaseKind = .steady, durationSeconds: Int,
                 speedKmh: Double, inclinePercent: Double = 0, targetZone: Int? = nil,
-                endSpeedKmh: Double? = nil, autoSpeed: AutoSpeedSettings? = nil) {
+                endSpeedKmh: Double? = nil, autoSpeed: AutoSpeedSettings? = nil, openEnded: Bool? = nil) {
         self.id = id
         self.name = name
         self.kind = kind
@@ -44,7 +47,10 @@ public struct ProgramPhase: Codable, Identifiable, Equatable, Hashable, Sendable
         self.targetZone = targetZone
         self.endSpeedKmh = endSpeedKmh
         self.autoSpeed = autoSpeed
+        self.openEnded = openEnded
     }
+
+    public var isOpenEnded: Bool { openEnded ?? false }
 
     public var isRamp: Bool { endSpeedKmh.map { abs($0 - speedKmh) > 0.001 } ?? false }
     public var isAuto: Bool { autoSpeed != nil }
@@ -160,10 +166,16 @@ public struct WorkoutProgram: Codable, Identifiable, Equatable, Hashable, Sendab
     public var level: Int?
     /// Programme avancé : jamais proposé automatiquement, lancement après confirmation explicite.
     public var advanced: Bool?
+    /// Niveaux (nombre de répétitions) et vitesse d'effort choisis avant le départ.
+    public var variants: ProgramVariants?
+    /// Séance guidée sans tapis (dehors) : chronomètre et FC seulement, aucune commande au tapis.
+    /// Les vitesses des phases ne servent qu'à l'affichage du profil.
+    public var treadmillFree: Bool?
 
     public init(id: UUID = UUID(), name: String, notes: String = "", items: [ProgramItem],
                 createdAt: Date = Date(), updatedAt: Date = Date(), templateID: String? = nil, locked: Bool? = nil,
-                protocolVersion: Int? = nil, level: Int? = nil, advanced: Bool? = nil) {
+                protocolVersion: Int? = nil, level: Int? = nil, advanced: Bool? = nil,
+                variants: ProgramVariants? = nil, treadmillFree: Bool? = nil) {
         self.id = id
         self.name = name
         self.notes = notes
@@ -175,9 +187,16 @@ public struct WorkoutProgram: Codable, Identifiable, Equatable, Hashable, Sendab
         self.protocolVersion = protocolVersion
         self.level = level
         self.advanced = advanced
+        self.variants = variants
+        self.treadmillFree = treadmillFree
     }
 
     public var isAdvanced: Bool { advanced ?? false }
+
+    public var isTreadmillFree: Bool { treadmillFree ?? false }
+
+    /// Nombre de phases d'effort du déroulé (répétitions prévues).
+    public var plannedRepetitions: Int { schedule.filter { $0.phase.kind == .work }.count }
 
     public var isLocked: Bool { locked ?? false }
 
@@ -193,6 +212,7 @@ public struct WorkoutProgram: Codable, Identifiable, Equatable, Hashable, Sendab
             text += String(format: "%d/%.2f/%.1f", p.durationSeconds, p.speedKmh, p.inclinePercent)
             if let e = p.endSpeedKmh, p.isRamp { text += String(format: ">%.2f", e) }
             if let a = p.autoSpeed { text += "/auto:" + a.signature }
+            if p.isOpenEnded { text += "/open" }
             text += ";"
         }
         // FNV-1a 64 bits : stable d'une plateforme et d'une version à l'autre.
@@ -225,7 +245,8 @@ public struct WorkoutProgram: Codable, Identifiable, Equatable, Hashable, Sendab
     /// Copie avec de nouveaux identifiants (duplication, import).
     public func duplicated(name: String? = nil, now: Date = Date()) -> WorkoutProgram {
         WorkoutProgram(name: name ?? "\(self.name) (copie)", notes: notes,
-                       items: items.map { $0.withNewIDs() }, createdAt: now, updatedAt: now, advanced: advanced)
+                       items: items.map { $0.withNewIDs() }, createdAt: now, updatedAt: now, advanced: advanced,
+                       variants: variants, treadmillFree: treadmillFree)
     }
 
     /// Phases à plat, blocs déroulés, avec heure de début relative.
@@ -279,5 +300,103 @@ public struct ScheduledPhase: Equatable, Sendable, Identifiable {
     public var displayName: String {
         if let r = repetition { return "\(phase.name) · \(r.iteration)/\(r.count)" }
         return phase.name
+    }
+}
+
+// MARK: - Niveaux et vitesse d'effort
+
+/// Variantes d'un programme choisies avant le départ : niveau (nombre de répétitions du bloc)
+/// et vitesse des phases d'effort de ce bloc.
+public struct ProgramVariants: Codable, Equatable, Hashable, Sendable {
+    public struct Level: Codable, Equatable, Hashable, Sendable {
+        public var level: Int
+        public var repeatCount: Int
+        /// Niveau avancé : lancement après confirmation explicite.
+        public var advanced: Bool?
+
+        public init(level: Int, repeatCount: Int, advanced: Bool? = nil) {
+            self.level = level
+            self.repeatCount = repeatCount
+            self.advanced = advanced
+        }
+    }
+
+    /// Plage de la vitesse d'effort réglable (km/h).
+    public struct SpeedRange: Codable, Equatable, Hashable, Sendable {
+        public var defaultKmh: Double
+        public var minKmh: Double
+        public var maxKmh: Double
+        public var stepKmh: Double
+
+        public init(defaultKmh: Double, minKmh: Double, maxKmh: Double, stepKmh: Double = 0.5) {
+            self.defaultKmh = defaultKmh
+            self.minKmh = minKmh
+            self.maxKmh = maxKmh
+            self.stepKmh = stepKmh
+        }
+    }
+
+    public var levels: [Level]
+    public var defaultLevel: Int
+    /// Bloc dont le nombre de répétitions suit le niveau (le premier bloc si nil).
+    public var blockName: String?
+    /// Vitesse des phases « effort » du bloc, réglable avant le départ (nil = fixe).
+    public var workSpeed: SpeedRange?
+
+    public init(levels: [Level], defaultLevel: Int, blockName: String? = nil, workSpeed: SpeedRange? = nil) {
+        self.levels = levels
+        self.defaultLevel = defaultLevel
+        self.blockName = blockName
+        self.workSpeed = workSpeed
+    }
+
+    public func level(_ n: Int?) -> Level? {
+        levels.first { $0.level == (n ?? defaultLevel) } ?? levels.first { $0.level == defaultLevel } ?? levels.first
+    }
+
+    /// Vitesse d'effort retenue : demandée (sinon proposée), dans la plage du programme et sous
+    /// le maximum du tapis, arrondie au pas.
+    public func effortSpeed(_ requested: Double?, treadmillMaxKmh: Double?) -> Double? {
+        guard let r = workSpeed else { return nil }
+        let upper = Swift.min(r.maxKmh, treadmillMaxKmh ?? r.maxKmh)
+        let v = Swift.min(Swift.max(requested ?? r.defaultKmh, r.minKmh), Swift.max(upper, r.minKmh))
+        guard r.stepKmh > 0 else { return v }
+        let snapped = (v / r.stepKmh).rounded(.down) * r.stepKmh
+        return (Swift.max(snapped, r.minKmh) * 100).rounded() / 100
+    }
+}
+
+public extension WorkoutProgram {
+    /// Programme prêt à lancer pour un niveau et une vitesse d'effort (mêmes identifiants) :
+    /// nombre de répétitions du bloc, vitesse des efforts, `level` et `advanced` du niveau.
+    /// Sans variantes : le programme tel quel.
+    func configured(level: Int? = nil, effortSpeedKmh: Double? = nil, treadmillMaxKmh: Double? = nil) -> WorkoutProgram {
+        guard let v = variants, let lvl = v.level(level) else { return self }
+        let speed = v.effortSpeed(effortSpeedKmh, treadmillMaxKmh: treadmillMaxKmh)
+        var out = self
+        var done = false
+        out.items = items.map { item in
+            guard case var .block(b) = item, !done, v.blockName == nil || b.name == v.blockName else { return item }
+            done = true
+            b.repeatCount = lvl.repeatCount
+            if let s = speed {
+                b.phases = b.phases.map { p in
+                    guard p.kind == .work else { return p }
+                    var q = p
+                    q.speedKmh = s
+                    return q
+                }
+            }
+            return .block(b)
+        }
+        out.level = lvl.level
+        out.advanced = (lvl.advanced ?? false) ? true : advanced
+        return out
+    }
+
+    /// « Niveau 2 · 5 répétitions »
+    var levelLabel: String? {
+        guard let v = variants, let lvl = v.level(level) else { return nil }
+        return "Niveau \(lvl.level) · \(lvl.repeatCount) répétitions"
     }
 }

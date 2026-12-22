@@ -86,6 +86,8 @@ public enum ProgramValidator {
     /// Compatibilité avec les capacités réelles du tapis.
     public static func validate(_ program: WorkoutProgram, against caps: TreadmillCapabilities) -> [ProgramIssue] {
         var issues = validateStructure(program)
+        // Séance sans tapis : aucune consigne n'est envoyée, les vitesses ne servent qu'au profil.
+        if program.isTreadmillFree { return issues }
         var seen = Set<UUID>()
         for sp in program.schedule where !seen.contains(sp.phase.id) {
             seen.insert(sp.phase.id)

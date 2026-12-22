@@ -26,8 +26,12 @@ struct ActiveSessionBanner: View {
 
     private var details: String {
         var parts = [Format.duration(snap.activeTime)]
-        let speed = model.treadmill.telemetry.isFresh(now: MonotonicClock.now()) ? model.treadmill.telemetry.speedKmh : nil
-        parts.append("\(Format.speed(speed ?? snap.targetSpeed)) km/h")
+        if service.session.isTreadmillFree {
+            parts.append("\(service.session.repetitionsDone)/\(service.session.program?.plannedRepetitions ?? 0) accélérations")
+        } else {
+            let speed = model.treadmill.telemetry.isFresh(now: MonotonicClock.now()) ? model.treadmill.telemetry.speedKmh : nil
+            parts.append("\(Format.speed(speed ?? snap.targetSpeed)) km/h")
+        }
         if let bpm = model.heartRate.status.liveBPM { parts.append("\(bpm) bpm") }
         if let phase = snap.currentPhaseName, !snap.isFreeRun { parts.append(phase) }
         return parts.joined(separator: " · ")

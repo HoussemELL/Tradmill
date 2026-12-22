@@ -12,6 +12,8 @@ struct SessionView: View {
                 if let service = model.sessionService, service.snapshot.status != .ready {
                     if service.snapshot.status == .finished {
                         FinishedSessionView(service: service)
+                    } else if service.session.isTreadmillFree {
+                        GuidedSessionView(service: service)
                     } else {
                         LiveSessionView(service: service)
                     }
@@ -91,9 +93,15 @@ struct PrepareSessionView: View {
 
     private var currentProgramID: UUID? { selectedProgramID ?? defaultProgramID }
 
-    private var selectedProgram: WorkoutProgram? {
+    /// Programme sélectionné, tel qu'enregistré (niveau et vitesse proposés).
+    private var selectedBaseProgram: WorkoutProgram? {
         guard !freeRunSelected, let id = currentProgramID else { return nil }
         return programs.first { $0.id == id }?.program
+    }
+
+    /// Programme tel qu'il sera lancé : niveau et vitesse d'effort choisis, bornés au tapis.
+    private var selectedProgram: WorkoutProgram? {
+        selectedBaseProgram.map { model.configuredForLaunch($0) }
     }
 
     private var allIssues: [ProgramIssue] {
@@ -113,7 +121,7 @@ struct PrepareSessionView: View {
                 VStack(spacing: 8) {
                     ForEach(programs) { e in
                         if let p = e.program {
-                            ProgramChoiceRow(program: p, selected: !freeRunSelected && currentProgramID == p.id) {
+                            ProgramChoiceRow(program: model.configuredForLaunch(p), selected: !freeRunSelected && currentProgramID == p.id) {
                                 freeRunSelected = false
                                 selectedProgramID = p.id
                             }
@@ -147,7 +155,15 @@ struct PrepareSessionView: View {
                 Spacer()
                 Text(Format.duration(TimeInterval(p.totalDurationSeconds))).font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
             }
+            if let base = selectedBaseProgram, base.variants != nil {
+                VariantPicker(base: base)
+            }
             ProgramProfile(program: p)
+            if p.isTreadmillFree {
+                Label("Séance dehors, sans tapis : aucune commande n'est envoyée au tapis. Chronomètre guidé sur l'iPhone, bouton « Accélération terminée » sur l'iPhone et la montre, FC de l'Apple Watch. Gardez l'iPhone à portée de la montre (≈ 10–20 m).",
+                      systemImage: "figure.run")
+                    .font(.caption).foregroundStyle(Theme.accent)
+            }
             if p.isLocked {
                 Label("Programme verrouillé : chaque séance est comparée aux précédentes. Pour qu'elle compte, ne changez pas la vitesse et ne passez aucune étape.",
                       systemImage: "lock.fill")
@@ -196,7 +212,7 @@ struct PrepareSessionView: View {
     private var startDisabledReason: String? {
         if model.isDiagnosticRunning { return "Diagnostic en cours" }
         if model.hasActiveSession { return "Une séance est déjà en cours" }
-        if !model.treadmill.connection.isReady { return "Connectez le tapis pour démarrer" }
+        if !model.treadmill.connection.isReady && selectedProgram?.isTreadmillFree != true { return "Connectez le tapis pour démarrer" }
         if !issues.isEmpty { return "Programme incompatible avec ce tapis" }
         return nil
     }
@@ -220,12 +236,14 @@ struct PrepareSessionView: View {
             .buttonStyle(.borderedProminent)
             .tint(Theme.accent)
             .disabled(startDisabledReason != nil)
-            .accessibilityHint("Démarre le tapis à basse vitesse puis applique la première phase")
+            .accessibilityHint(selectedProgram?.isTreadmillFree == true
+                               ? "Démarre le chronomètre guidé, sans commande au tapis"
+                               : "Démarre le tapis à basse vitesse puis applique la première phase")
             .confirmationDialog("Programme avancé", isPresented: $confirmAdvanced, titleVisibility: .visible) {
                 Button("Démarrer quand même") { start() }
                 Button("Annuler", role: .cancel) {}
             } message: {
-                Text("« \(selectedProgram?.name ?? "") » est une progression avancée, à réserver après validation des niveaux précédents. Tenez compte de vos matchs, de la musculation et de votre cheville.")
+                Text("« \(selectedProgram?.name ?? "") »\(selectedProgram?.levelLabel.map { " (\($0))" } ?? "") est une progression avancée, à réserver après validation des niveaux précédents. Tenez compte de vos matchs, de la musculation et de votre cheville.")
             }
         }
         .frame(maxWidth: 760)
@@ -364,5 +382,62 @@ struct HeartRateLine: View {
             }
         }
         .font(.caption)
+    }
+}
+
+/// Niveau (nombre de répétitions) et vitesse d'effort d'un programme à niveaux, choisis avant le
+/// départ et mémorisés (repris pour un lancement depuis la montre).
+struct VariantPicker: View {
+    @Environment(AppModel.self) private var model
+    let base: WorkoutProgram
+
+    private var variants: ProgramVariants? { base.variants }
+    private var choice: ProgramChoice { model.programChoice(for: base) }
+
+    private var level: Int { variants?.level(choice.level)?.level ?? variants?.defaultLevel ?? 1 }
+
+    private var levelBinding: Binding<Int> {
+        Binding(get: { level }, set: { var c = choice; c.level = $0; model.setProgramChoice(c, for: base) })
+    }
+
+    /// Plage réellement réglable : celle du programme, sous le maximum du tapis connecté.
+    private var speedRange: ClosedRange<Double>? {
+        guard let r = variants?.workSpeed else { return nil }
+        let upper = min(r.maxKmh, model.treadmillMaxSpeed ?? r.maxKmh)
+        return r.minKmh...max(upper, r.minKmh)
+    }
+
+    private var speed: Double? { variants?.effortSpeed(choice.effortSpeedKmh, treadmillMaxKmh: model.treadmillMaxSpeed) }
+
+    var body: some View {
+        if let v = variants {
+            VStack(alignment: .leading, spacing: 8) {
+                Picker("Niveau", selection: levelBinding) {
+                    ForEach(v.levels, id: \.level) { l in
+                        Text("Niveau \(l.level)").tag(l.level)
+                    }
+                }
+                .pickerStyle(.segmented)
+                if let l = v.level(level) {
+                    let minutes = Int((Double(base.configured(level: l.level).totalDurationSeconds) / 60).rounded())
+                    Text("\(l.repeatCount) répétitions · \(minutes) min" + ((l.advanced ?? false) ? " · avancé, confirmation demandée" : ""))
+                        .font(.caption).foregroundStyle((l.advanced ?? false) ? Theme.warning : .secondary)
+                }
+                if let r = v.workSpeed, let range = speedRange, let s = speed {
+                    Stepper(value: Binding(get: { s }, set: { var c = choice; c.effortSpeedKmh = $0; model.setProgramChoice(c, for: base) }),
+                            in: range, step: r.stepKmh) {
+                        HStack {
+                            Text("Vitesse d'effort")
+                            Spacer()
+                            Text("\(Format.speed(s)) km/h").monospacedDigit().foregroundStyle(Theme.speed)
+                        }
+                    }
+                    Text(model.treadmillMaxSpeed.map { String(format: "Proposée : %.1f km/h · maximum du tapis : %.1f km/h", r.defaultKmh, $0) }
+                         ?? String(format: "Proposée : %.1f km/h · bornée au maximum du tapis une fois connecté", r.defaultKmh))
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+            }
+            .accessibilityElement(children: .contain)
+        }
     }
 }

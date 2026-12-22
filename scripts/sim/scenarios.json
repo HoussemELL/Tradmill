@@ -823,7 +823,7 @@
      "-FouleeSimulated",
      "-FouleeDemo",
      "-FouleeOpen",
-     "Interval Run 9/11"
+     "Football – Energy Recovery"
     ]
    },
    {
@@ -833,7 +833,7 @@
    {
     "do": "shot",
     "on": "watch",
-    "label": "detail-interval"
+    "label": "detail-energy-recovery"
    },
    {
     "do": "launch",

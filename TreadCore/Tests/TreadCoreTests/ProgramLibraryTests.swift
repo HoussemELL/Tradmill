@@ -13,13 +13,14 @@ final class ProgramLibraryTests: XCTestCase {
 
     func testLibraryWithExactSegmentsAndMinimumIncline() {
         let t = WorkoutProgram.templates
-        XCTAssertEqual(t.map(\.name), ["Zone 2 Auto", "Cardio Baseline", "Zone 2 Endurance", "Interval Run 9/11",
-                                       "Football Endurance · Niveau 1", "Football Endurance · Niveau 2",
-                                       "Football Endurance · Niveau 3", "HIIT Run 11", "Brisk Walk", "Post-Meal Walk"])
-        XCTAssertEqual(t.map { $0.totalDurationSeconds / 60 }, [35, 30, 35, 30, 35, 41, 45, 35, 30, 15])
+        XCTAssertEqual(t.map(\.name), ["Zone 2 Auto", "Cardio Baseline", "Football – Energy Recovery", "Football – RSA"])
+        XCTAssertEqual(t.map { $0.totalDurationSeconds / 60 }, [35, 30, 27, 25])
         XCTAssertEqual(Set(t.compactMap(\.templateID)).count, t.count, "aucun doublon")
         for p in t {
-            XCTAssertTrue(ProgramValidator.validate(p, against: caps).isEmpty, "\(p.name) : \(ProgramValidator.validate(p, against: caps))")
+            // Programme tel que lancé : vitesse d'effort ramenée au maximum du tapis (12 km/h ici).
+            let launch = p.configured(treadmillMaxKmh: caps.speed.maxKmh)
+            XCTAssertTrue(ProgramValidator.validate(launch, against: caps).isEmpty,
+                          "\(p.name) : \(ProgramValidator.validate(launch, against: caps))")
             XCTAssertNotNil(p.templateID)
             XCTAssertNotNil(p.protocolVersion)
             XCTAssertTrue(p.schedule.allSatisfy { $0.phase.inclinePercent == WorkoutProgram.templateIncline },
@@ -28,6 +29,12 @@ final class ProgramLibraryTests: XCTestCase {
                           "\(p.name) : aucun avertissement sur le RUN100")
         }
         XCTAssertEqual(Set(t.map(\.protocolSignature)).count, t.count)
+        // Anciens programmes prédéfinis : définitions gardées (historique), valides, hors catalogue.
+        for p in WorkoutProgram.retiredTemplates {
+            XCTAssertTrue(ProgramValidator.validate(p, against: caps).isEmpty, p.name)
+            XCTAssertTrue(ProgramTemplateID.retiredInRevision10.contains(p.templateID ?? ""), p.name)
+            XCTAssertFalse(t.contains { $0.templateID == p.templateID }, p.name)
+        }
 
         XCTAssertTrue(t.allSatisfy(\.isLocked), "programmes prédéfinis verrouillés : comparables au fil des séances")
         var unlocked = WorkoutProgram.zone2Auto
@@ -131,7 +138,8 @@ final class ProgramLibraryTests: XCTestCase {
                      "définition inchangée : programme laissé intact")
         XCTAssertFalse(plan.upserts.contains { $0.templateID == ProgramTemplateID.postMealWalk }, "supprimé : pas réinstallé")
         XCTAssertFalse(plan.upserts.contains { $0.id == personal.id }, "programme personnel intact")
-        XCTAssertTrue(plan.addedNames.contains("Football Endurance · Niveau 1"))
+        XCTAssertTrue(plan.addedNames.contains("Football – Energy Recovery"))
+        XCTAssertTrue(plan.addedNames.contains("Football – RSA"))
         XCTAssertEqual(plan.revision, WorkoutProgram.templatesRevision)
         // Relancer ne fait plus rien : pas de doublon.
         let installed = [oldBaseline, oldZ2, personal] + plan.upserts.filter { p in ![oldBaseline.id, oldZ2.id].contains(p.id) }
@@ -143,8 +151,10 @@ final class ProgramLibraryTests: XCTestCase {
         if case var .phase(p) = modified.items[0] { p.speedKmh = 4.5; modified.items[0] = .phase(p) }
         let cleanup = TemplateLibrary.plan(installed: [legacy[0], legacy[1], modified, personal], seededIDs: plan.seededIDs,
                                            installedRevision: 2)
-        XCTAssertEqual(Set(cleanup.removals), [legacy[0].id, legacy[1].id])
-        XCTAssertTrue(TemplateLibrary.plan(installed: [legacy[0]], seededIDs: plan.seededIDs, installedRevision: 3).removals.isEmpty,
+        // Révision 10 : ces anciens programmes sont retirés par leur nom, même modifiés.
+        XCTAssertEqual(Set(cleanup.removals), [legacy[0].id, legacy[1].id, modified.id])
+        XCTAssertFalse(cleanup.removals.contains(personal.id), "programme personnel non nommé : intact")
+        XCTAssertTrue(TemplateLibrary.plan(installed: [legacy[0]], seededIDs: plan.seededIDs, installedRevision: 10).removals.isEmpty,
                       "une seule fois")
         XCTAssertEqual(legacy.map { $0.totalDurationSeconds / 60 }, [30, 28, 25], "définitions d'origine")
         // Première installation : tout est ajouté une fois.
@@ -198,27 +208,37 @@ final class ProgramLibraryTests: XCTestCase {
         XCTAssertEqual(WorkoutProgram.cardioBaseline.protocolSignature, base.protocolSignature, "empreinte stable")
     }
 
-    func testRevision6UpdatesOnlyZone2Endurance() throws {
-        // Installation en révision 5 : Zone 2 Endurance encore à 6 km/h (protocole 2).
-        var installed = WorkoutProgram.templates
-        let i = try XCTUnwrap(installed.firstIndex { $0.templateID == ProgramTemplateID.zone2Endurance })
-        var old = installed[i]
-        old.items = [
-            .phase(.init(name: "Échauffement", kind: .warmup, durationSeconds: 300, speedKmh: 4.0, inclinePercent: 0, targetZone: 1)),
-            .phase(.init(name: "Montée en allure", kind: .steady, durationSeconds: 300, speedKmh: 5.5, inclinePercent: 0, targetZone: 1)),
-            .phase(.init(name: "Zone 2", kind: .steady, durationSeconds: 1200, speedKmh: 6.0, inclinePercent: 0, targetZone: 2)),
-            .phase(.init(name: "Retour au calme", kind: .cooldown, durationSeconds: 300, speedKmh: 3.8, inclinePercent: 0, targetZone: 1)),
-        ]
-        old.protocolVersion = 2
-        installed[i] = old
-        let plan = TemplateLibrary.plan(installed: installed, seededIDs: installed.compactMap(\.templateID), installedRevision: 5)
-        XCTAssertEqual(plan.upserts.map(\.templateID), [ProgramTemplateID.zone2Endurance], "seul Zone 2 Endurance est réécrit")
-        let updated = try XCTUnwrap(plan.upserts.first)
-        XCTAssertEqual(updated.id, old.id, "identifiant conservé")
-        XCTAssertEqual(updated.protocolVersion, WorkoutProgram.zone2Endurance.protocolVersion)
-        XCTAssertNotEqual(updated.protocolSignature, old.protocolSignature, "nouvelle série de comparaison")
-        XCTAssertTrue(plan.removals.isEmpty)
-        XCTAssertEqual(plan.revision, WorkoutProgram.templatesRevision)
+    /// Révision 10 : catalogue réduit à 4 programmes prédéfinis ; anciens prédéfinis et programmes
+    /// personnels nommés retirés, « 12 min rapide » et les autres programmes personnels conservés,
+    /// rien de réinstallé ensuite.
+    func testRevision10KeepsOnlyTheNewCatalog() throws {
+        let retired = WorkoutProgram.retiredTemplates   // une seule fois : chaque appel crée de nouveaux identifiants
+        let z2 = WorkoutProgram.zone2Auto, baseline = WorkoutProgram.cardioBaseline
+        var installed = [z2, baseline] + retired
+        let quick = WorkoutProgram(name: "12 min rapide", items: [.phase(.init(name: "Course", durationSeconds: 720, speedKmh: 10))])
+        let hiitPerso = WorkoutProgram(name: "HIIT perso", items: [.phase(.init(name: "Sprint", durationSeconds: 60, speedKmh: 12))])
+        let collines = WorkoutProgram.legacyTemplates[2]
+        let other = WorkoutProgram(name: "Footing du dimanche", items: [.phase(.init(name: "A", durationSeconds: 600, speedKmh: 8))])
+        let copy = WorkoutProgram.zone2Endurance.duplicated()   // « Zone 2 Endurance (copie) » : personnel
+        installed += [quick, hiitPerso, collines, other, copy]
+        let seeded = installed.compactMap(\.templateID)
+        let plan = TemplateLibrary.plan(installed: installed, seededIDs: seeded, installedRevision: 9)
+        let removed = Set(plan.removals)
+        for p in retired { XCTAssertTrue(removed.contains(p.id), "\(p.name) retiré") }
+        XCTAssertTrue(removed.contains(hiitPerso.id))
+        XCTAssertTrue(removed.contains(collines.id))
+        for p in [quick, other, copy, z2, baseline] {
+            XCTAssertFalse(removed.contains(p.id), "\(p.name) conservé")
+        }
+        XCTAssertEqual(Set(plan.addedNames), ["Football – Energy Recovery", "Football – RSA"])
+        XCTAssertTrue(plan.updatedNames.isEmpty, "Zone 2 Auto et Cardio Baseline inchangés")
+        XCTAssertEqual(plan.revision, 10)
+        // Après application : catalogue = 4 prédéfinis + programmes personnels gardés ; rien ne revient.
+        let after = installed.filter { !removed.contains($0.id) } + plan.upserts
+        XCTAssertEqual(Set(after.compactMap(\.templateID)), Set(WorkoutProgram.templates.compactMap(\.templateID)))
+        let again = TemplateLibrary.plan(installed: after, seededIDs: plan.seededIDs, installedRevision: plan.revision)
+        XCTAssertTrue(again.upserts.isEmpty && again.removals.isEmpty)
+        XCTAssertTrue(plan.seededIDs.contains(ProgramTemplateID.zone2Endurance), "retiré : jamais réinstallé")
     }
 
     func testRevision8OnlyRaisesZone2AutoCeiling() throws {
@@ -240,60 +260,6 @@ final class ProgramLibraryTests: XCTestCase {
         XCTAssertEqual(updated.protocolVersion, 5)
         XCTAssertNotEqual(updated.protocolSignature, old.protocolSignature, "nouvelle série de comparaison")
         XCTAssertEqual(updated.schedule[1].phase.autoSpeed?.maxKmh, 9.0)
-        XCTAssertEqual(plan.revision, WorkoutProgram.templatesRevision)
-    }
-
-    func testRevision9OnlyUpdatesZone2Endurance() throws {
-        // Installation en révision 8 : Zone 2 Endurance v4, bloc de 20 min à 7 km/h.
-        var installed = WorkoutProgram.templates
-        let i = try XCTUnwrap(installed.firstIndex { $0.templateID == ProgramTemplateID.zone2Endurance })
-        var old = installed[i]
-        let id = old.id
-        old.items = [
-            .phase(.init(name: "Échauffement", kind: .warmup, durationSeconds: 300, speedKmh: 4.0, inclinePercent: 0, targetZone: 1)),
-            .phase(.init(name: "Montée en allure", kind: .steady, durationSeconds: 300, speedKmh: 5.5, inclinePercent: 0, targetZone: 1)),
-            .phase(.init(name: "Zone 2", kind: .steady, durationSeconds: 1200, speedKmh: 7.0, inclinePercent: 0, targetZone: 2)),
-            .phase(.init(name: "Retour au calme", kind: .cooldown, durationSeconds: 300, speedKmh: 3.8, inclinePercent: 0, targetZone: 1)),
-        ]
-        old.protocolVersion = 4
-        installed[i] = old
-        let plan = TemplateLibrary.plan(installed: installed, seededIDs: installed.compactMap(\.templateID), installedRevision: 8)
-        XCTAssertEqual(plan.upserts.map(\.templateID), [ProgramTemplateID.zone2Endurance], "seul Zone 2 Endurance est réécrit")
-        let updated = try XCTUnwrap(plan.upserts.first)
-        XCTAssertEqual(updated.id, id, "identifiant conservé")
-        XCTAssertEqual(updated.protocolVersion, 5)
-        XCTAssertNotEqual(updated.protocolSignature, old.protocolSignature, "nouvelle série de comparaison")
-        XCTAssertEqual(updated.schedule.map(\.phase.speedKmh), [4.0, 5.5, 8.5, 8.0, 3.8])
-        XCTAssertEqual(updated.totalDurationSeconds, 35 * 60)
-        XCTAssertEqual(plan.revision, 9)
-    }
-
-    func testRevision7MovesEveryTemplateToFlatNewVersion() throws {
-        // Installation en révision 6 (UREVO) : tout à 1 %, Incline Walk à 2 % sur son bloc principal.
-        let current = WorkoutProgram.templates
-        let installed: [WorkoutProgram] = current.map { t in
-            var o = t
-            o.protocolVersion = (t.protocolVersion ?? 1) - 1
-            o.items = o.items.map { item in
-                func up(_ p: ProgramPhase) -> ProgramPhase { var q = p; q.inclinePercent = 1; return q }
-                switch item {
-                case let .phase(p): return .phase(up(p))
-                case var .block(b): b.phases = b.phases.map(up); return .block(b)
-                }
-            }
-            if t.templateID == ProgramTemplateID.inclineWalk { o.name = "Incline Walk" }
-            return o
-        }
-        let plan = TemplateLibrary.plan(installed: installed, seededIDs: installed.compactMap(\.templateID), installedRevision: 6)
-        XCTAssertEqual(Set(plan.upserts.compactMap(\.templateID)), Set(current.compactMap(\.templateID)), "tous réécrits")
-        for u in plan.upserts {
-            let old = try XCTUnwrap(installed.first { $0.templateID == u.templateID })
-            XCTAssertEqual(u.id, old.id, "\(u.name) : identifiant conservé")
-            XCTAssertEqual(u.protocolVersion, (old.protocolVersion ?? 0) + 1, "\(u.name) : nouvelle version")
-            XCTAssertNotEqual(u.protocolSignature, old.protocolSignature, "\(u.name) : nouvelle série de comparaison")
-            XCTAssertTrue(u.schedule.allSatisfy { $0.phase.inclinePercent == 0 }, u.name)
-        }
-        XCTAssertEqual(plan.upserts.first { $0.templateID == ProgramTemplateID.inclineWalk }?.name, "Brisk Walk")
         XCTAssertEqual(plan.revision, WorkoutProgram.templatesRevision)
     }
 

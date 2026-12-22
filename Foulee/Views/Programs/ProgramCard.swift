@@ -3,15 +3,14 @@ import TreadCore
 
 /// Catégorie d'affichage d'un programme (bibliothèque classée, pas de liste à plat).
 enum ProgramCategory: Int, CaseIterable, Identifiable {
-    case endurance, intervals, walking, personal
+    case endurance, football, personal
 
     var id: Int { rawValue }
 
     var title: String {
         switch self {
         case .endurance: return "Endurance"
-        case .intervals: return "Fractionné"
-        case .walking: return "Marche"
+        case .football: return "Football"
         case .personal: return "Mes programmes"
         }
     }
@@ -19,21 +18,17 @@ enum ProgramCategory: Int, CaseIterable, Identifiable {
     var subtitle: String {
         switch self {
         case .endurance: return "Zone 2 et test de référence"
-        case .intervals: return "Fractionné principal, football, progressions"
-        case .walking: return "Marche soutenue et récupération active"
+        case .football: return "Récupération entre les efforts, sprints répétés"
         case .personal: return "Créés, dupliqués ou importés"
         }
     }
 
     static func of(_ p: WorkoutProgram) -> ProgramCategory {
         switch p.templateID {
-        case ProgramTemplateID.zone2Auto?, ProgramTemplateID.cardioBaseline?, ProgramTemplateID.zone2Endurance?:
+        case ProgramTemplateID.zone2Auto?, ProgramTemplateID.cardioBaseline?:
             return .endurance
-        case ProgramTemplateID.intervalRun911?, ProgramTemplateID.hiitRun11?, ProgramTemplateID.footballEndurance1?,
-             ProgramTemplateID.footballEndurance2?, ProgramTemplateID.footballEndurance3?:
-            return .intervals
-        case ProgramTemplateID.inclineWalk?, ProgramTemplateID.postMealWalk?:
-            return .walking
+        case ProgramTemplateID.footballEnergyRecovery?, ProgramTemplateID.footballRSA?:
+            return .football
         default:
             return .personal
         }
@@ -46,14 +41,9 @@ enum ProgramStyle {
         switch p.templateID {
         case ProgramTemplateID.zone2Auto?: return "heart.circle.fill"
         case ProgramTemplateID.cardioBaseline?: return "gauge.with.dots.needle.33percent"
-        case ProgramTemplateID.zone2Endurance?: return "figure.walk.motion"
-        case ProgramTemplateID.intervalRun911?: return "figure.run"
-        case ProgramTemplateID.hiitRun11?: return "bolt.heart.fill"
-        case ProgramTemplateID.footballEndurance1?, ProgramTemplateID.footballEndurance2?,
-             ProgramTemplateID.footballEndurance3?: return "figure.soccer"
-        case ProgramTemplateID.inclineWalk?: return "figure.walk"
-        case ProgramTemplateID.postMealWalk?: return "fork.knife"
-        default: return p.hasAutoSpeed ? "heart.circle.fill" : (p.maxSpeedKmh >= 8 ? "figure.run" : "figure.walk")
+        case ProgramTemplateID.footballEnergyRecovery?: return "figure.soccer"
+        case ProgramTemplateID.footballRSA?: return "bolt.fill"
+        default: return p.isTreadmillFree ? "figure.run" : p.hasAutoSpeed ? "heart.circle.fill" : (p.maxSpeedKmh >= 8 ? "figure.run" : "figure.walk")
         }
     }
 
@@ -61,17 +51,21 @@ enum ProgramStyle {
         if p.isAdvanced { return Theme.warning }
         switch ProgramCategory.of(p) {
         case .endurance: return Theme.accent
-        case .intervals: return Theme.heart
-        case .walking: return Theme.speed
+        case .football: return Theme.heart
         case .personal: return Color(uiColor: .systemIndigo)
         }
     }
 
-    /// « 35 min · 4–7 km/h »
+    /// « 35 min · 4–7 km/h » ; sans tapis : « ≈ 24 min · dehors, 10 accélérations ».
     static func summary(_ p: WorkoutProgram) -> String {
         let speeds = p.schedule.flatMap { [$0.phase.speedBounds.min, $0.phase.speedBounds.max] }
         let minutes = Int((Double(p.totalDurationSeconds) / 60).rounded())
+        if p.isTreadmillFree {
+            let open = p.schedule.contains { $0.phase.isOpenEnded }
+            return "\(open ? "≈ " : "")\(minutes) min · dehors, sans tapis · \(p.plannedRepetitions) accélérations"
+        }
         var parts = ["\(minutes) min"]
+        if let lvl = p.levelLabel { parts.append(lvl) }
         if let lo = speeds.min(), let hi = speeds.max() {
             parts.append(abs(hi - lo) < 0.05 ? "\(Format.speed(hi)) km/h" : "\(Format.speed(lo))–\(Format.speed(hi)) km/h")
         }

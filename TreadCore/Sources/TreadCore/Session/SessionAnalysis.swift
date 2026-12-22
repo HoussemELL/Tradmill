@@ -290,6 +290,9 @@ public enum ProgressAnalysis {
 
     public static func entry(for r: SessionRecord) -> ProgressEntry? {
         guard let sig = r.programSignature, let program = r.program else { return nil }
+        // Programmes à efforts répétés (niveaux, ou sans tapis) : comparés répétition par
+        // répétition (`RepetitionAnalysis.history`), pas sur une phase à vitesse fixe.
+        if program.variants != nil || program.isTreadmillFree { return nil }
         let isAuto = program.hasAutoSpeed
         var reasons: [String] = []
         if r.simulated { reasons.append("simulée") }

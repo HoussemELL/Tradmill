@@ -66,6 +66,8 @@ public enum WatchRemoteCommand: String, Codable, Sendable {
     /// Vitesse cible absolue (`WatchControl.speedKmh`) : un message reçu deux fois (miroir et
     /// WatchConnectivity) ne s'applique pas deux fois, contrairement à un écart +/−.
     case setSpeed
+    /// « Accélération terminée » (séance sans tapis) : clôt la phase en cours.
+    case completePhase
 }
 
 /// État de la séance envoyé à la Watch. La Watch affiche sa propre FC (capteur local) et calcule
@@ -116,6 +118,15 @@ public struct WatchLiveStatus: Codable, Equatable, Sendable {
     /// nil si aucune. La montre s'en sert pour doubler ses envois par WatchConnectivity quand
     /// le miroir ne livre rien.
     public var watchHeartRateAge: Double?
+    /// Séance sans tapis (dehors) : pas de vitesse ; phase en cours à valider (« accélération
+    /// terminée »), temps écoulé dans la phase, accélérations validées / prévues.
+    public var treadmillFree: Bool?
+    public var openPhase: Bool?
+    public var phaseElapsed: Double?
+    public var repetitionsDone: Int?
+    public var repetitionsPlanned: Int?
+    /// La phase suivante est une accélération (décompte 3, 2, 1 sur la montre).
+    public var nextOpenPhase: Bool?
 
     public init(state: State, stateLabel: String, programName: String?, activeSeconds: Double, speedKmh: Double?,
                 inclinePercent: Double?, targetSpeedKmh: Double, targetInclinePercent: Double, phaseName: String?,
@@ -206,7 +217,7 @@ public extension WatchLiveStatus {
         case .finished: state = .finished; label = "Terminée"
         }
         let tel = s.controller.telemetry
-        let fresh = tel.isFresh(now: now)
+        let fresh = tel.isFresh(now: now) && !s.isTreadmillFree
         let pos = s.position
         let hr = s.heartRate.status(now: now)
         let t = s.effectiveTargets
@@ -227,6 +238,20 @@ public extension WatchLiveStatus {
             sessionID: s.record.id, treadmillLinkLost: s.controller.state == .linkLost || s.status == .paused(.connectionLost),
             alert: s.lastAlert, beltStartDate: s.record.beltStartDate, pauses: closedPauses(s.record),
             watchHeartRateAge: watchHeartRateAge(s, now: now))
+            .withGuided(s, position: pos)
+    }
+
+    /// Champs propres à une séance sans tapis.
+    func withGuided(_ s: WorkoutSession, position pos: EnginePosition) -> WatchLiveStatus {
+        guard s.isTreadmillFree else { return self }
+        var st = self
+        st.treadmillFree = true
+        st.openPhase = s.isOpenPhase ? true : nil
+        st.phaseElapsed = pos.phaseIndex != nil ? pos.phaseElapsed : nil
+        st.repetitionsDone = s.repetitionsDone
+        st.repetitionsPlanned = s.program?.plannedRepetitions
+        st.nextOpenPhase = s.nextPhase?.phase.isOpenEnded == true ? true : nil
+        return st
     }
 
     /// Ancienneté de la dernière FC de la montre reçue depuis le début de la séance.

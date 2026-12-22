@@ -1,59 +1,85 @@
 # Programmes prédéfinis, pilotage Zone 2 et Apple Watch
 
 Toutes les vitesses sont en km/h. Les programmes sont installés au premier lancement (et
-ajoutés à une installation existante). Ils sont tous **verrouillés** (révision 9) : chaque
-séance est comparée aux précédentes du même programme (*Historique › Progression*). Pour une
-variante, dupliquez-le ; *Programmes › + › Réinitialiser les programmes prédéfinis* les remet en place.
+ajoutés à une installation existante). Ils sont tous **verrouillés** (révision 10) : chaque
+séance est comparée aux précédentes du même programme. Pour une variante, dupliquez-le ;
+*Programmes › + › Réinitialiser les programmes prédéfinis* remet les quatre programmes en place.
 
-## 1. La bibliothèque (révision 9)
+## 1. La bibliothèque (révision 10)
 
-Tous les programmes sont **à plat (0 %)** : le tapis (Domyos Compact RUN100) ne pilote pas son
-inclinaison. Les programmes déjà installés sont **mis à jour en place** (mêmes identifiants,
-aucun doublon) ; un programme prédéfini que vous aviez supprimé n'est pas réinstallé.
+Révision 10 (22/12) : **catalogue réduit à quatre programmes prédéfinis**, plus vos programmes
+personnels (dont « 12 min rapide », conservé tel quel). Sur une installation existante, au premier
+lancement de la nouvelle version :
 
-Révision 7 (19/11) : passage de l'UREVO FoldiMix au **Domyos Compact RUN100**. Chaque programme
-passe de 1 % à 0 % dans une **nouvelle version de protocole** (identifiants conservés ; nouvelle
-empreinte, donc nouvelle série de comparaison dans Foulée et Rythme : les séances UREVO à 1 % ne
-sont jamais comparées aux séances à plat). **Incline Walk devient Brisk Walk** : même structure,
-la pente de 2 % du bloc principal est remplacée par 6,0 km/h (au lieu de 5,5). Les programmes
-personnels sont mis à plat une seule fois (mêmes identifiants). L'historique UREVO garde ses
-valeurs d'inclinaison.
+- retirés : Zone 2 Endurance, Interval Run 9/11, HIIT Run 11, Football Endurance (niveaux 1 à 3),
+  Brisk Walk, Post-Meal Walk, ainsi que les programmes personnels nommés exactement « HIIT perso »,
+  « Marche active 30 min », « Intervalles marche/course » et « Collines » ;
+- **seule la fiche du programme est supprimée** : chaque séance de l'historique garde sa propre
+  copie du programme suivi, donc ses statistiques, ses graphiques, l'export Rythme et les séances
+  écrites dans Apple Santé restent intacts ;
+- un programme retiré n'est jamais réinstallé ; création, modification, duplication et import
+  restent disponibles ;
+- Zone 2 Auto et Cardio Baseline ne changent pas (mêmes identifiants, mêmes étapes, mêmes séries
+  de comparaison).
 
-Révision 8 (20/11) : **Zone 2 Auto** passe en version 5, plafond de sécurité **9 km/h** (au lieu
-de 8,5) : sur le RUN100 à plat, la zone 2 est tenue vers 8,5 km/h, il faut de la marge pour
-progresser. Même identifiant ; nouvelle série de comparaison. Le plafond reste une sécurité (FC
-mal mesurée → accélérations bornées).
+Les révisions précédentes (7 : passage au RUN100 à plat ; 8 : plafond de Zone 2 Auto à 9 km/h ;
+9 : Zone 2 Endurance à 8,5 puis 8 km/h) restent décrites dans l'historique Git.
 
-Révision 9 (02/12) : **Zone 2 Endurance** passe en version 5. Le bloc de 20 min devient 10 min à
-**8,5 km/h** puis 10 min à **8,0 km/h** : à 7 km/h, la FC restait en zone 1 (séance du 29/11,
-moyenne 125 bpm). 8,5 pour entrer en zone 2, 8,0 ensuite pour compenser la dérive de la FC
-(Zone 2 Auto du 01/12 : 9 → 8,2 km/h en fin de bloc). Même identifiant ; nouvelle série de
-comparaison.
-
-| Programme | Version | Durée | Étapes (durée · km/h), tout à 0 % |
+| Programme | Version | Durée | Étapes (durée · km/h) |
 |---|---|---|---|
 | **Zone 2 Auto** ❤️ | 5 | 35 min | 5 min 4,0 → 5,5 progressif → 25 min pilotées par la FC (départ : vitesse tenue en zone 2 la dernière fois, sinon 5,8 ; limites 4–9) → 5 min 4,0 → 3,5 |
 | **Cardio Baseline** | 3 | 30 min | 5 min · 4,0 → 20 min · 6,0 → 5 min · 3,8 |
-| **Zone 2 Endurance** | 5 | 35 min | 5 min · 4,0 → 5 min · 5,5 → 10 min · **8,5** → 10 min · **8,0** (vitesses fixes, à ajuster à la main selon FC et ressenti) → 5 min · 3,8 |
-| **Interval Run 9/11** | 3 | 30 min | 3 min · 4,0 → 3 min · 5,0 → 2 min · 6,0 → 6 × (1 min · 9,0 + 1 min · 5,0) → 2 min · 11,0 → 3 min · 4,0 → 5 min · 3,8 |
-| **Football Endurance · Niveau 1** | 2 | 35 min | échauffement 4 min · 4,5 + 4 min · 5,5 + 2 min · 6,5 → 3 × 3 min · 8,5 avec 3 min · 5,0 **entre** les efforts → 5 min · 6,0 → 5 min · 4,0 |
-| **Football Endurance · Niveau 2** | 2 | 41 min | même échauffement → 4 × 3 min · 8,5, 3 min · 5,0 entre → 5 min · 6,0 → 5 min · 4,0 |
-| **Football Endurance · Niveau 3** ⚠️ | 2 | 45 min | même échauffement → 4 × 4 min · 9,0, 3 min · 5,0 entre → 5 min · 6,0 → 5 min · 4,0 |
-| **HIIT Run 11** ⚠️ | 3 | 35 min | 4 min · 4,0 → 4 min · 5,5 → 2 min · 7,0 → 4 × (2 min · 11,0 + 3 min · 4,5) → 5 min · 3,8 |
-| **Brisk Walk** (ex-Incline Walk) | 3 | 30 min | 5 min · 4,0 → 5 min · 5,5 → 15 min · **6,0** → 5 min · 3,8 |
-| **Post-Meal Walk** | 3 | 15 min | 2 min · 3,5 → 10 min · 4,5 → 3 min · 3,5 |
+| **Football – Energy Recovery** | 1 | 27 / 30 / 33 min | 3 min · 5 → 3 min · 7 → 4 min · 9 → **N × (2 min · effort + 1 min · 5)** → 5 min · 4 ; N = 4 (niveau 1), 5 (niveau 2), 6 (niveau 3 ⚠️) ; effort 14 km/h proposés, réglable avant le départ |
+| **Football – RSA** 🏃 | 1 | ≈ 24 min | dehors, sans tapis : 10 min d'échauffement progressif → 2 séries de 5 accélérations de 15–20 m (40 s de récupération entre les accélérations, 3 min entre les séries) → 5 min de retour au calme |
 
-⚠️ **Avancé** : jamais sélectionné par défaut ni proposé comme progression automatique ; le
-départ (iPhone ou Watch) demande une confirmation explicite. Football Endurance : niveau 1 par
-défaut, niveaux 2 et 3 affichés comme progressions.
+⚠️ **Avancé** : le départ (iPhone ou Watch) demande une confirmation explicite.
 
 - **Seul Zone 2 Auto règle la vitesse selon la FC**.
-- **Cardio Baseline** : verrouillé, aucun ajustement automatique. Le protocole 3 (RUN100, à plat)
-  est la nouvelle référence : les tests UREVO (protocole 1 à 0 %, protocole 2 à 1 %) forment des
-  séries distinctes dans *Progression* et ne lui sont jamais comparés.
-- Interval Run 9/11, HIIT Run 11 : les blocs répétés gardent une récupération après le dernier
-  effort (comme demandé). Football Endurance : récupération uniquement **entre** les efforts
-  (étapes explicites, donc modifiables une à une).
+- **Cardio Baseline** : verrouillé, aucun ajustement automatique (protocole 3, RUN100 à plat).
+
+### Football – Energy Recovery (tapis)
+
+Objectif : améliorer la capacité aérobie des muscles (oxydative), la récupération énergétique
+entre les efforts intenses et la résistance à la fatigue. **Niveau** et **vitesse d'effort** se
+choisissent sur l'écran Séance avant le départ (sélecteur Niveau 1/2/3, réglage de 8 à 20 km/h
+par pas de 0,5, 14 km/h proposés) ; la vitesse est **toujours ramenée au maximum du tapis connecté**
+(14 km/h sur le RUN100). Le choix est mémorisé et repris pour un lancement depuis la montre, dont
+le catalogue affiche « Niveau 2 · 5 répétitions · effort 14 km/h ». Le programme utilise le
+pilotage FTMS habituel ; les écarts de vitesse (ex. 5 → 14 km/h) sont franchis par paliers de
+1 km/h au plus (*Réglages › Séance › Transitions progressives*). La séance enregistre son niveau :
+les comparaisons se font entre séances **du même niveau**.
+
+### Football – RSA (Repeated Sprint Ability, dehors)
+
+Objectif : répéter des accélérations explosives avec des récupérations courtes. **Aucune commande
+n'est envoyée au tapis** (il n'a pas besoin d'être connecté) : l'iPhone fait tourner un chronomètre
+guidé, la montre fournit la FC et sert de télécommande.
+
+- Démarrage depuis l'iPhone (écran Séance) ou depuis la montre ; l'exercice Watch est lancé en
+  **fractionné, en extérieur** (tracé GPS).
+- Chaque accélération (« rapide mais pas au maximum », 15 à 20 m) se termine par **« Accélération
+  terminée »** : gros bouton sur l'iPhone, bouton **Terminé** sur l'écran principal de la montre.
+  La récupération (40 s, ou 3 min entre les séries) démarre alors. Sans appui, l'accélération se
+  clôt seule après 15 s et compte comme **non validée**.
+- Signaux : sur l'iPhone, annonce vocale de chaque phase (même en mode silencieux) et vibration ;
+  sur la montre, vibration et son à chaque changement ; décompte « 3, 2, 1 » avant chaque
+  accélération sur les deux.
+- Gardez l'iPhone à portée de la montre (≈ 10–20 m) : le chrono et la validation passent par lui.
+- La séance est enregistrée dans l'historique habituel ; dans Santé : fractionné (HIIT), en
+  extérieur (par la montre si son exercice a tourné).
+
+### Bilan des répétitions (les deux programmes football)
+
+Dans le bilan de fin de séance et dans l'historique, la carte **Répétitions** (ou **Accélérations**)
+donne, pour chaque effort : FC moyenne et maximale, FC en fin d'effort, baisse de FC 30 s et 60 s
+après la fin de l'effort (seulement si la récupération dure assez longtemps et si la FC est mesurée
+à ces instants : la récupération de 40 s du RSA ne permet pas la mesure à 60 s), le nombre
+d'efforts menés à terme (accélérations validées ; efforts sur tapis tenus au moins 80 % de leur
+durée), l'évolution de la récupération entre la première et la dernière répétition (graphique),
+et la comparaison avec les 5 séances précédentes **du même programme et du même niveau** (baisse
+moyenne à 30/60 s, répétitions faites, vitesse d'effort). La baisse de FC reflète la récupération
+cardiaque ; ce n'est **pas** une mesure directe de la fonction mitochondriale. Ces deux programmes
+n'apparaissent pas dans *Historique › Progression*, qui compare une phase à vitesse fixe.
 
 ### Organisation (bibliothèque d'alternatives, pas un plan hebdomadaire)
 
@@ -61,11 +87,8 @@ défaut, niveaux 2 et 3 affichés comme progressions.
 |---|---|
 | Endurance principale | Zone 2 Auto |
 | Test de référence (toutes les 2 semaines, à la place de Zone 2) | Cardio Baseline |
-| Fractionné principal | Interval Run 9/11 |
-| Alternative au fractionné, préparation football | Football Endurance (niveau 1, puis 2, puis 3) |
-| Progression avancée | HIIT Run 11 |
-| Alternative de marche | Brisk Walk |
-| Activité légère complémentaire | Post-Meal Walk |
+| Préparation football sur tapis : récupération entre efforts intenses | Football – Energy Recovery (niveau 1, puis 2, puis 3) |
+| Préparation football dehors : sprints répétés | Football – RSA |
 
 Foulée ne recommande aucune séance automatiquement. Une semaine avec un match intense, trois
 séances de musculation et une cheville à ménager, privilégiez Zone 2 Auto ou une marche plutôt

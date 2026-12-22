@@ -21,8 +21,9 @@ struct FouleeWatchApp: App {
 final class WatchAppDelegate: NSObject, WKApplicationDelegate {
     func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
         let activity = workoutConfiguration.activityType
+        let outdoor = workoutConfiguration.locationType == .outdoor
         Task { @MainActor in
-            await WorkoutManager.shared.start(activity: activity)
+            await WorkoutManager.shared.start(activity: activity, outdoor: outdoor)
         }
     }
 
@@ -261,12 +262,17 @@ struct ProgramRow: View {
                 if program.isAuto { Image(systemName: "heart.circle.fill").foregroundStyle(WatchStyle.accent).font(.caption) }
                 if program.isLocked && !program.isTemplate { Image(systemName: "lock.fill").foregroundStyle(.orange).font(.caption2) }
             }
-            if program.level != nil || program.advanced {
+            if let v = program.variantLabel {
+                Text(v + (program.advanced ? " · avancé" : ""))
+                    .font(.caption2).foregroundStyle(program.advanced ? Color.orange : Color.secondary)
+            } else if program.level != nil || program.advanced {
                 Text([program.level.map { $0 == 1 ? "Niveau 1" : "Niveau \($0) · progression" }, program.advanced ? "Avancé" : nil]
                         .compactMap { $0 }.joined(separator: " · "))
                     .font(.caption2).foregroundStyle(program.advanced ? Color.orange : Color.secondary)
             }
-            Text("\(WatchStyle.minutes(program.totalSeconds)) · max \(WatchStyle.speed(program.maxSpeedKmh)) km/h")
+            Text(program.treadmillFree == true
+                 ? "≈ \(WatchStyle.minutes(program.totalSeconds)) · dehors, sans tapis"
+                 : "\(WatchStyle.minutes(program.totalSeconds)) · max \(WatchStyle.speed(program.maxSpeedKmh)) km/h")
                 .font(.caption2).foregroundStyle(.secondary)
             StepStrip(program: program).frame(height: 5)
         }
@@ -389,8 +395,10 @@ struct StepRow: View {
                     Spacer(minLength: 2)
                     Text(WatchStyle.minutes(step.seconds)).font(.caption2).monospacedDigit().foregroundStyle(.secondary)
                 }
-                Text(step.speedText)
-                    .font(.caption2).foregroundStyle(step.autoRange != nil ? WatchStyle.accent : .secondary)
+                if !step.speedText.isEmpty {
+                    Text(step.speedText)
+                        .font(.caption2).foregroundStyle(step.autoRange != nil ? WatchStyle.accent : .secondary)
+                }
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -451,7 +459,7 @@ struct LiveView: View {
                     SoloDetailsPage(now: context.date).tag(2)
                 } else {
                     MetricsPage(now: context.date).tag(1)
-                    SpeedPage(now: context.date).tag(4)
+                    if manager.live?.treadmillFree != true { SpeedPage(now: context.date).tag(4) }
                     ProgramPage(now: context.date).tag(2)
                 }
                 ZoneTimePage().tag(3)
@@ -544,7 +552,9 @@ struct MetricsPage: View {
             if let z = zone, let b = bpm {
                 ZoneGauge(bpm: b, zone: z, bounds: manager.zoneBounds)
             }
-            if let l {
+            if let l, l.treadmillFree == true {
+                guidedBlock(l)
+            } else if let l {
                 HStack {
                     metric(WatchStyle.speed(l.speedKmh), "km/h", WatchStyle.speed)
                     Spacer()
@@ -558,6 +568,28 @@ struct MetricsPage: View {
             }
         }
         .padding(.horizontal, 2)
+    }
+
+    /// Séance sans tapis : chrono de l'étape (temps écoulé pendant une accélération, restant
+    /// sinon), accélérations validées et bouton « Terminé ».
+    @ViewBuilder private func guidedBlock(_ l: WatchLiveStatus) -> some View {
+        if l.openPhase == true {
+            Button { manager.requestCompletePhase() } label: {
+                VStack(spacing: 0) {
+                    Text("Terminé").font(.title3.bold())
+                    Text(l.phaseElapsed.map { String(format: "%.0f s", $0) } ?? "").font(.caption2).monospacedDigit()
+                }
+                .frame(maxWidth: .infinity, minHeight: 50)
+            }
+            .tint(WatchStyle.accent)
+            .accessibilityLabel("Accélération terminée")
+        } else {
+            HStack {
+                metric(WatchStyle.duration(l.phaseRemaining), "", .primary)
+                Spacer()
+                metric("\(l.repetitionsDone ?? 0)/\(l.repetitionsPlanned ?? 0)", "accél.", WatchStyle.accent)
+            }
+        }
     }
 
     /// Pas comptés par la montre depuis le début de l'exercice, et cadence de la dernière minute.
@@ -587,7 +619,8 @@ struct MetricsPage: View {
                 Text(name).font(.caption2.bold()).lineLimit(1)
                 Spacer(minLength: 2)
                 // Temps restant dans l'étape : bien lisible d'un coup d'œil.
-                Text(WatchStyle.duration(l.phaseRemaining))
+                // Accélération : temps écoulé (elle se termine sur « Terminé »), sinon temps restant.
+                Text(l.openPhase == true ? String(format: "%.0f s", l.phaseElapsed ?? 0) : WatchStyle.duration(l.phaseRemaining))
                     .font(.system(size: 19, weight: .bold, design: .rounded)).monospacedDigit()
                     .accessibilityLabel("Reste \(WatchStyle.duration(l.phaseRemaining)) dans l'étape")
             }

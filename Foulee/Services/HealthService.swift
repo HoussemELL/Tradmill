@@ -257,7 +257,7 @@ final class HealthService {
         case .running: config.activityType = .running
         case .hiit: config.activityType = .highIntensityIntervalTraining
         }
-        config.locationType = .indoor
+        config.locationType = plan.standard.indoor ? .indoor : .outdoor
         let builder = HKWorkoutBuilder(healthStore: store, configuration: config, device: .local())
         let sampleMeta = hkMetadata(plan.sampleMetadata)
         do {

@@ -122,6 +122,11 @@ struct SessionInsightsView: View {
         return record.zoneSettings?.zones.first { $0.zone == z }
     }
 
+    /// Programme à niveaux ou sans tapis (Football – Energy Recovery, Football – RSA).
+    private var isRepetitionProgram: Bool {
+        record.program?.variants != nil || record.program?.isTreadmillFree == true
+    }
+
     private var mainTargetZone: Int? {
         (record.phaseSpans ?? []).max { ($0.end ?? $0.start) - $0.start < ($1.end ?? $1.start) - $1.start }?.targetZone
     }
@@ -144,10 +149,15 @@ struct SessionInsightsView: View {
             }
             .padding()
             .background(Theme.card, in: RoundedRectangle(cornerRadius: 16))
+            // Programmes à efforts répétés (football) : bilan des répétitions et comparaison avec les
+            // séances du même programme et du même niveau.
+            if isRepetitionProgram, let reps = RepetitionAnalysis.summary(record) {
+                RepetitionCard(record: record, summary: reps)
+            }
             let stats = SessionAnalysis.phaseStats(record)
-            if !stats.isEmpty { IntervalStatsCard(stats: stats) }
+            if !stats.isEmpty && record.program?.isTreadmillFree != true { IntervalStatsCard(stats: stats) }
             if let rec = SessionAnalysis.postStopRecovery(record) { RecoveryCard(recovery: rec) }
-            if let entry = ProgressAnalysis.entry(for: record) { ComparabilityCard(entry: entry) }
+            if !isRepetitionProgram, let entry = ProgressAnalysis.entry(for: record) { ComparabilityCard(entry: entry) }
         }
     }
 }
@@ -444,5 +454,132 @@ struct PerceivedExertionCard: View {
         }
         .card()
         .onChange(of: level) { _, l in model.setPerceivedExertion(l.map { Self.cr10[$0 - 1] }, for: recordID) }
+    }
+}
+
+/// Bilan des répétitions (programmes football) : FC pendant chaque effort, FC en fin d'effort,
+/// baisse à 30 et 60 s, répétitions menées à terme, évolution d'une répétition à l'autre et
+/// comparaison avec les séances du même programme et du même niveau.
+struct RepetitionCard: View {
+    let record: SessionRecord
+    let summary: RepetitionSummary
+    @Query private var sameName: [SessionEntity]
+
+    init(record: SessionRecord, summary: RepetitionSummary) {
+        self.record = record
+        self.summary = summary
+        let title = record.title
+        _sameName = Query(filter: #Predicate<SessionEntity> { $0.title == title }, sort: \SessionEntity.startDate)
+    }
+
+    private var history: [RepetitionHistoryEntry] {
+        RepetitionAnalysis.history(for: record, in: sameName.compactMap(\.record))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(summary.openEnded ? "Accélérations" : "Répétitions").font(.headline)
+                Spacer()
+                Text("\(summary.completed)/\(summary.planned) \(summary.openEnded ? "validées" : "menées à terme")")
+                    .font(.subheadline.bold()).monospacedDigit()
+                    .foregroundStyle(summary.completed >= summary.planned ? Theme.accent : Theme.warning)
+            }
+            if let lvl = summary.level ?? record.program?.level, record.program?.variants != nil {
+                Text("Niveau \(lvl)" + (summary.effortSpeedKmh.map { " · effort \(Format.speed($0)) km/h" } ?? ""))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            ForEach(summary.reps) { rep in row(rep) }
+            if summary.reps.contains(where: { $0.drop30 != nil || $0.drop60 != nil }) {
+                recoveryChart.frame(height: 120)
+            }
+            if let e = summary.evolution {
+                Label(e, systemImage: "arrow.down.heart").font(.caption)
+            }
+            comparison
+            Text("Baisse de FC : écart entre la FC en fin d'effort et la FC 30 s puis 60 s plus tard, calculé seulement si la récupération dure assez longtemps et si la FC est mesurée à ces instants. Elle reflète la récupération cardiaque (système nerveux et condition aérobie) ; ce n'est pas une mesure directe de la fonction mitochondriale.")
+                .font(.caption2).foregroundStyle(.secondary)
+        }
+        .padding()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func row(_ r: RepetitionStat) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                RoundedRectangle(cornerRadius: 2).fill(Theme.phaseColor(.work)).frame(width: 4, height: 14)
+                Text("\(r.number). \(r.name)").font(.subheadline.bold()).lineLimit(1)
+                if r.validated == false {
+                    Text("non validée").font(.caption2.bold()).foregroundStyle(Theme.warning)
+                } else if !r.completed {
+                    Text("incomplète").font(.caption2.bold()).foregroundStyle(Theme.warning)
+                }
+                Spacer()
+                Text(summary.openEnded ? String(format: "%.1f s", r.duration) : Format.duration(r.duration))
+                    .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+            }
+            Text(line(r)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func line(_ r: RepetitionStat) -> String {
+        var parts = ["FC \(r.avgHR.map(String.init) ?? "—") moy · \(r.maxHR.map(String.init) ?? "—") max",
+                     "fin d'effort \(r.hrAtEnd.map(String.init) ?? "—")"]
+        parts.append("−30 s : " + (r.drop30.map { "−\($0)" } ?? "—"))
+        parts.append("−60 s : " + (r.drop60.map { "−\($0)" } ?? (r.recoverySeconds < 60 ? "récup. trop courte" : "—")))
+        return parts.joined(separator: " · ")
+    }
+
+    /// Baisse de FC à 30 et 60 s, répétition par répétition.
+    private var recoveryChart: some View {
+        Chart {
+            ForEach(summary.reps) { r in
+                if let d = r.drop30 {
+                    LineMark(x: .value("Répétition", r.number), y: .value("Baisse (bpm)", d))
+                        .foregroundStyle(by: .value("Mesure", "à 30 s"))
+                    PointMark(x: .value("Répétition", r.number), y: .value("Baisse (bpm)", d))
+                        .foregroundStyle(by: .value("Mesure", "à 30 s"))
+                }
+                if let d = r.drop60 {
+                    LineMark(x: .value("Répétition", r.number), y: .value("Baisse (bpm)", d))
+                        .foregroundStyle(by: .value("Mesure", "à 60 s"))
+                    PointMark(x: .value("Répétition", r.number), y: .value("Baisse (bpm)", d))
+                        .foregroundStyle(by: .value("Mesure", "à 60 s"))
+                }
+            }
+        }
+        .chartForegroundStyleScale(["à 30 s": Theme.speed, "à 60 s": Theme.accent])
+        .chartXAxis { AxisMarks(values: .stride(by: 1)) }
+        .accessibilityLabel("Baisse de la fréquence cardiaque après chaque répétition")
+    }
+
+    @ViewBuilder private var comparison: some View {
+        let h = history
+        if h.count >= 2 {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Même programme, même niveau").font(.subheadline.bold())
+                if let c = RepetitionAnalysis.comparison(h) {
+                    Text(c).font(.caption)
+                }
+                ForEach(h) { e in
+                    HStack {
+                        Text(e.date.formatted(.dateTime.day().month(.abbreviated))).frame(width: 64, alignment: .leading)
+                        Text("\(e.completed)/\(e.planned)")
+                        Spacer()
+                        Text("−30 s " + (e.meanDrop30.map { String(format: "%.0f", $0) } ?? "—"))
+                        Text("−60 s " + (e.meanDrop60.map { String(format: "%.0f", $0) } ?? "—"))
+                        if let v = e.effortSpeedKmh { Text("\(Format.speed(v)) km/h") }
+                    }
+                    .font(.caption.monospacedDigit())
+                    .fontWeight(e.isCurrent ? .bold : .regular)
+                    .foregroundStyle(e.isCurrent ? Color.primary : Color.secondary)
+                }
+            }
+        } else {
+            Text("Première séance de ce programme à ce niveau : la comparaison apparaîtra dès la prochaine.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
     }
 }

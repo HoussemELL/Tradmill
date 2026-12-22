@@ -155,10 +155,12 @@ distance, temps actif et restant, phase actuelle et suivante.
 - Écarts consigne/mesure affichés en bandeau ; une valeur demandée n'est jamais
   présentée comme une mesure.
 
-**Programmes prédéfinis** (inclinaison minimale 1 %) : **Zone 2 Auto** (vitesse réglée
-par la FC pour rester en zone 2), Cardio Baseline (verrouillé, pour comparer la FC à effort
-identique), Zone 2 Endurance, Interval Run 9/11, Football Endurance (niveaux 1 à 3), HIIT Run 11
-(avancé), Incline Walk, Post-Meal Walk. Export des séances pour Rythme :
+**Programmes prédéfinis** : **Zone 2 Auto** (vitesse réglée par la FC pour rester en
+zone 2), **Cardio Baseline** (verrouillé, pour comparer la FC à effort identique),
+**Football – Energy Recovery** (tapis : 4, 5 ou 6 efforts de 2 min selon le niveau, vitesse
+d'effort réglable avant le départ, bornée au tapis) et **Football – RSA** (dehors, sans tapis :
+chronomètre guidé, accélérations validées sur l'iPhone ou la montre, signaux vocaux et vibrations).
+Vos programmes personnels sont conservés. Export des séances pour Rythme :
 [docs/RYTHME.md](docs/RYTHME.md).
 Détails, règles du pilotage et sécurité : [docs/PROGRAMMES.md](docs/PROGRAMMES.md).
 

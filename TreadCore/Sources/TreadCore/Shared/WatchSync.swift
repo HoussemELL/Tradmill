@@ -13,8 +13,12 @@ public struct WatchProgramStep: Codable, Equatable, Hashable, Sendable {
     public var targetZone: Int?
     /// Plage de la vitesse automatique [min, max] (phase pilotée par la FC).
     public var autoRange: [Double]?
+    /// Accélération à valider (séance sans tapis) ; `seconds` est alors la durée maximale.
+    public var openEnded: Bool?
+    /// Étape d'une séance sans tapis : pas de vitesse affichée.
+    public var treadmillFree: Bool?
 
-    public init(_ p: ProgramPhase) {
+    public init(_ p: ProgramPhase, treadmillFree: Bool = false) {
         name = p.name
         kind = p.kind
         seconds = p.durationSeconds
@@ -23,10 +27,14 @@ public struct WatchProgramStep: Codable, Equatable, Hashable, Sendable {
         inclinePercent = p.inclinePercent
         targetZone = p.autoSpeed?.targetZone ?? p.targetZone
         autoRange = p.autoSpeed.map { [$0.minKmh, $0.maxKmh] }
+        openEnded = p.isOpenEnded ? true : nil
+        self.treadmillFree = treadmillFree ? true : nil
     }
 
     /// « 5,8 km/h », « 4,0 → 5,5 km/h » ou « auto 4,0–7,0 km/h ».
     public var speedText: String {
+        if openEnded == true { return "à valider · au plus \(seconds) s" }
+        if treadmillFree == true { return "" }
         if let r = autoRange, r.count == 2 { return String(format: "auto %.1f–%.1f km/h", r[0], r[1]) }
         if let e = endSpeedKmh { return String(format: "%.1f → %.1f km/h", speedKmh, e) }
         return String(format: "%.1f km/h", speedKmh)
@@ -57,6 +65,10 @@ public struct WatchProgramSummary: Codable, Equatable, Hashable, Sendable, Ident
     /// Niveau (Football Endurance) et programme avancé (confirmation, jamais proposé d'office).
     public var level: Int?
     public var isAdvanced: Bool?
+    /// Séance sans tapis (dehors) : pas de vitesses affichées.
+    public var treadmillFree: Bool?
+    /// « Niveau 2 · 5 répétitions · effort 14 km/h » (programme à niveaux, réglé sur l'iPhone).
+    public var variantLabel: String?
 
     public init(_ p: WorkoutProgram) {
         id = p.id
@@ -70,13 +82,21 @@ public struct WatchProgramSummary: Codable, Equatable, Hashable, Sendable, Ident
         isTemplate = p.templateID != nil
         groups = p.items.map { item in
             switch item {
-            case let .phase(ph): return WatchProgramGroup(isBlock: false, repeatCount: 1, steps: [WatchProgramStep(ph)])
-            case let .block(b): return WatchProgramGroup(isBlock: true, repeatCount: b.repeatCount, steps: b.phases.map(WatchProgramStep.init))
+            case let .phase(ph):
+                return WatchProgramGroup(isBlock: false, repeatCount: 1, steps: [WatchProgramStep(ph, treadmillFree: p.isTreadmillFree)])
+            case let .block(b):
+                return WatchProgramGroup(isBlock: true, repeatCount: b.repeatCount,
+                                         steps: b.phases.map { WatchProgramStep($0, treadmillFree: p.isTreadmillFree) })
             }
         }
         suggestsRunning = p.suggestsRunning
         level = p.level
         isAdvanced = p.isAdvanced ? true : nil
+        treadmillFree = p.isTreadmillFree ? true : nil
+        if let lvl = p.levelLabel {
+            let effort = p.schedule.first { $0.phase.kind == .work }?.phase.speedKmh
+            variantLabel = lvl + (p.variants?.workSpeed != nil ? effort.map { String(format: " · effort %.1f km/h", $0) } ?? "" : "")
+        }
     }
 
     public var advanced: Bool { isAdvanced ?? false }
@@ -199,9 +219,11 @@ public enum WatchStartPolicy {
         if now.timeIntervalSince(r.issuedAt) > maxRequestAge { return .refuse("Demande trop ancienne, renvoyez-la depuis la montre") }
         if sessionActive { return .refuse("Une séance est déjà en cours sur l'iPhone") }
         if diagnosticRunning { return .refuse("Un diagnostic est en cours sur l'iPhone") }
-        if !treadmillReady { return .refuse("Tapis non connecté à l'iPhone") }
-        guard let id = r.programID else { return .start(nil) }
-        guard let p = programs.first(where: { $0.id == id }) else { return .refuse("Programme introuvable sur l'iPhone") }
+        let p = r.programID.flatMap { id in programs.first { $0.id == id } }
+        if r.programID != nil && p == nil { return .refuse("Programme introuvable sur l'iPhone") }
+        // Séance sans tapis (dehors) : le tapis n'est pas nécessaire.
+        if !treadmillReady && p?.isTreadmillFree != true { return .refuse("Tapis non connecté à l'iPhone") }
+        guard let p else { return .start(nil) }
         if let issue = ProgramValidator.validate(p, against: capabilities).first(where: { $0.severity == .error }) {
             return .refuse("Programme incompatible avec le tapis : \(issue.message)")
         }
@@ -276,6 +298,8 @@ public struct WatchControl: Codable, Equatable, Sendable {
         case .resume, .resumeAutopilot: return 8
         // Vitesse : uniquement sur le moment (jamais appliquée en retard après une coupure).
         case .setSpeed: return 5
+        // Fin d'accélération : seulement sur le moment (sinon elle clôturerait la phase suivante).
+        case .completePhase: return 4
         }
     }
 
