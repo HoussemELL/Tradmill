@@ -595,6 +595,13 @@ final class WorkoutManager {
 
     func requestAutopilot() { sendControl(.resumeAutopilot) }
 
+    /// Lève le plafond des efforts posé par une baisse durable (simulation de match).
+    func requestRestoreIntensity() {
+        guard isPhoneLinked(), live?.intensityCapKmh != nil else { return }
+        sendControl(.restoreIntensity)
+        WKInterfaceDevice.current().play(.click)
+    }
+
     /// « Accélération terminée » (séance sans tapis, chrono sur l'iPhone).
     func requestCompletePhase() {
         guard isPhoneLinked(), live?.openPhase == true else { return }

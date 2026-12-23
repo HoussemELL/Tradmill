@@ -97,6 +97,9 @@ public final class WorkoutSession {
     public private(set) var status: Status = .ready
     public private(set) var record: SessionRecord
     public private(set) var manualOverride: ManualOverride?
+    /// Plafond durable des efforts (programmes `keepsReducedIntensity`) : posé par une baisse de
+    /// vitesse pendant un effort, levé seulement par l'utilisateur. nil = intensité prévue.
+    public private(set) var intensityCapKmh: Double?
     public private(set) var freeRunTargets: (speed: Double, incline: Double)
     public private(set) var steps: StepTracker
     public private(set) var zoneTime = ZoneTimeAccumulator()
@@ -195,11 +198,45 @@ public final class WorkoutSession {
     /// ou consigne du pilote FC.
     public func programSpeed(for p: ProgramPhase) -> Double {
         if p.isAuto, let a = autopilot { return a.targetKmh }
+        let planned: Double
         if p.isRamp {
             let elapsed = engine.currentPhase?.phase.id == p.id ? position.phaseElapsed : 0
-            return controller.capabilities.snapSpeed(p.plannedSpeed(at: elapsed))
+            planned = controller.capabilities.snapSpeed(p.plannedSpeed(at: elapsed))
+        } else {
+            planned = p.speedKmh
         }
-        return p.speedKmh
+        // Intensité réduite durablement : aucun effort ne remonte seul au-dessus du plafond.
+        if let cap = intensityCapKmh { return min(planned, cap) }
+        return planned
+    }
+
+    /// Lève le plafond d'intensité (accord explicite de l'utilisateur) : l'effort en cours et les
+    /// suivants reprennent la vitesse prévue, par paliers.
+    public func restoreIntensity() {
+        guard intensityCapKmh != nil else { return }
+        setIntensityCap(nil)
+        if engine.currentPhase?.phase.kind == .work {
+            manualOverride = manualOverride.map { ManualOverride(speed: nil, incline: $0.incline) }
+        }
+        changed()
+    }
+
+    private func setIntensityCap(_ v: Double?) {
+        guard v != intensityCapKmh else { return }
+        intensityCapKmh = v
+        record.intensityCaps = (record.intensityCaps ?? []) + [IntensityCapChange(t: sessionTime, kmh: v)]
+        event(.manualOverride, v.map { String(format: "Intensité réduite : efforts plafonnés à %.1f km/h jusqu'à « Rétablir l'intensité »", $0) }
+              ?? "Intensité prévue rétablie")
+    }
+
+    /// Baisse (ou remontée) manuelle pendant un effort d'un programme à réduction durable.
+    private func updateIntensityCap(manual v: Double) {
+        guard program?.keepsReducedIntensity == true, let p = engine.currentPhase?.phase, p.kind == .work, !p.isAuto else { return }
+        if v < p.speedKmh - 0.001 {
+            setIntensityCap(v)
+        } else {
+            setIntensityCap(nil)   // remontée à la vitesse prévue (ou au-delà) : décision de l'utilisateur
+        }
     }
 
     /// La phase en cours est pilotée par la FC.
@@ -346,6 +383,7 @@ public final class WorkoutSession {
         if engine.isFreeRun { freeRunTargets.speed = v } else {
             manualOverride = ManualOverride(speed: v, incline: manualOverride?.incline)
             record.manualChanges = (record.manualChanges ?? 0) + 1
+            updateIntensityCap(manual: v)
             if let a = autopilot, a.mode != .manual {
                 a.takeManualControl()
                 event(.manualOverride, String(format: "Vitesse manuelle %.1f km/h : pilotage FC désactivé jusqu'à réactivation", v))

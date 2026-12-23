@@ -279,6 +279,11 @@ final class AppModel {
         case .resumeAutopilot: s.session.resumeAutopilot()
         case .completePhase:
             if s.session.completeOpenPhase() { log.log(.watch, "Accélération terminée (depuis la Watch)") }
+        case .restoreIntensity:
+            if s.session.intensityCapKmh != nil {
+                s.session.restoreIntensity()
+                log.log(.watch, "Intensité prévue rétablie (depuis la Watch)")
+            }
         case .setSpeed:
             guard let v = speedKmh, s.session.status != .finished, s.session.status != .ready, !s.session.isTreadmillFree else { break }
             switch s.session.setManualSpeed(v) {

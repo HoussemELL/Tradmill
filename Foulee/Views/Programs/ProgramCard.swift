@@ -28,7 +28,7 @@ enum ProgramCategory: Int, CaseIterable, Identifiable {
         case ProgramTemplateID.zone2Auto?, ProgramTemplateID.cardioBaseline?:
             return .endurance
         case ProgramTemplateID.footballEnergyRecovery?, ProgramTemplateID.footballRSA?,
-             ProgramTemplateID.footballMatchSimulator60?:
+             ProgramTemplateID.footballMatchSimulator50?:
             return .football
         default:
             return .personal
@@ -44,7 +44,7 @@ enum ProgramStyle {
         case ProgramTemplateID.cardioBaseline?: return "gauge.with.dots.needle.33percent"
         case ProgramTemplateID.footballEnergyRecovery?: return "figure.soccer"
         case ProgramTemplateID.footballRSA?: return "bolt.fill"
-        case ProgramTemplateID.footballMatchSimulator60?: return "sportscourt.fill"
+        case ProgramTemplateID.footballMatchSimulator50?, ProgramTemplateID.footballMatchSimulator60?: return "sportscourt.fill"
         default: return p.isTreadmillFree ? "figure.run" : p.hasAutoSpeed ? "heart.circle.fill" : (p.maxSpeedKmh >= 8 ? "figure.run" : "figure.walk")
         }
     }

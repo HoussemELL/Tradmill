@@ -273,8 +273,10 @@ public struct SessionRecord: Codable, Equatable, Identifiable, Sendable {
     public var programLevel: Int?
     /// Ressenti de l'effort saisi par l'utilisateur (échelle CR10 de Borg : 0 = repos, 10 = maximal).
     public var perceivedExertion: Int?
-    /// Ressenti par bloc (Football – Match Simulator 60), saisi après la séance.
+    /// Ressenti par bloc (simulations de match), saisi après la séance.
     public var blockFeedback: [BlockFeedback]?
+    /// Plafonds d'intensité posés puis levés pendant la séance (baisse durable des efforts).
+    public var intensityCaps: [IntensityCapChange]?
     /// Exercice autonome de la montre (course, marche… sans tapis), importé depuis Santé :
     /// déjà enregistré par la montre, jamais réécrit ni partagé comme séance de tapis.
     public var watchStandalone: Bool?
@@ -397,6 +399,22 @@ public extension SessionRecord {
         r.zoneSeconds = SessionAnalysis.zoneSeconds(r, zones: zones)
         return r
     }
+}
+
+/// Changement du plafond des efforts : `kmh` = nouveau plafond, nil = intensité prévue rétablie.
+public struct IntensityCapChange: Codable, Equatable, Hashable, Sendable {
+    public var t: Double
+    public var kmh: Double?
+
+    public init(t: Double, kmh: Double?) {
+        self.t = t
+        self.kmh = kmh
+    }
+}
+
+public extension SessionRecord {
+    /// Plafond le plus bas posé pendant la séance (nil : intensité jamais réduite durablement).
+    var lowestIntensityCap: Double? { intensityCaps?.compactMap(\.kmh).min() }
 }
 
 /// Ressenti d'un bloc, saisi après la séance (0 = aucun, 10 = maximal).

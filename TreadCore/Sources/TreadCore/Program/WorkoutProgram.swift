@@ -179,11 +179,15 @@ public struct WorkoutProgram: Codable, Identifiable, Equatable, Hashable, Sendab
     /// Séance guidée sans tapis (dehors) : chronomètre et FC seulement, aucune commande au tapis.
     /// Les vitesses des phases ne servent qu'à l'affichage du profil.
     public var treadmillFree: Bool?
+    /// Une baisse de vitesse faite pendant un effort devient un plafond durable : les efforts
+    /// suivants ne remontent pas d'eux-mêmes au-dessus, jusqu'à ce que l'utilisateur rétablisse
+    /// l'intensité prévue (ou remonte lui-même la vitesse).
+    public var durableReduction: Bool?
 
     public init(id: UUID = UUID(), name: String, notes: String = "", items: [ProgramItem],
                 createdAt: Date = Date(), updatedAt: Date = Date(), templateID: String? = nil, locked: Bool? = nil,
                 protocolVersion: Int? = nil, level: Int? = nil, advanced: Bool? = nil,
-                variants: ProgramVariants? = nil, treadmillFree: Bool? = nil) {
+                variants: ProgramVariants? = nil, treadmillFree: Bool? = nil, durableReduction: Bool? = nil) {
         self.id = id
         self.name = name
         self.notes = notes
@@ -197,7 +201,10 @@ public struct WorkoutProgram: Codable, Identifiable, Equatable, Hashable, Sendab
         self.advanced = advanced
         self.variants = variants
         self.treadmillFree = treadmillFree
+        self.durableReduction = durableReduction
     }
+
+    public var keepsReducedIntensity: Bool { durableReduction ?? false }
 
     public var isAdvanced: Bool { advanced ?? false }
 
@@ -254,7 +261,7 @@ public struct WorkoutProgram: Codable, Identifiable, Equatable, Hashable, Sendab
     public func duplicated(name: String? = nil, now: Date = Date()) -> WorkoutProgram {
         WorkoutProgram(name: name ?? "\(self.name) (copie)", notes: notes,
                        items: items.map { $0.withNewIDs() }, createdAt: now, updatedAt: now, advanced: advanced,
-                       variants: variants, treadmillFree: treadmillFree)
+                       variants: variants, treadmillFree: treadmillFree, durableReduction: durableReduction)
     }
 
     /// Phases à plat, blocs déroulés, avec heure de début relative.
@@ -403,7 +410,7 @@ public extension WorkoutProgram {
         return out
     }
 
-    /// Programme avec des périodes « Gardien » (Football – Match Simulator 60).
+    /// Programme avec des périodes « Gardien » (simulations de match).
     var hasGoalkeeperPeriods: Bool { schedule.contains { $0.phase.isGoalkeeper } }
 
     /// « Niveau 2 · 5 répétitions »

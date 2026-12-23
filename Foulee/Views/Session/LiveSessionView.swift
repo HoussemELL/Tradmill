@@ -67,7 +67,15 @@ struct LiveSessionView: View {
                    + (tm.speed.machineReported.map { String(format: " · le tapis annonce %.1f", $0) } ?? ""))
         }
         if case let .failed(m) = tm.speed.status { Banner(text: "Vitesse : \(m)", color: Theme.danger) }
-        if snap.overrideActive && !snap.autoActive {
+        if let cap = snap.intensityCap {
+            HStack(spacing: 8) {
+                Banner(text: "Intensité réduite : efforts plafonnés à \(Format.speed(cap)) km/h",
+                       color: Theme.speed, systemImage: "tortoise.fill")
+                Button("Rétablir") { service.session.restoreIntensity() }
+                    .buttonStyle(.borderedProminent).tint(Theme.speed)
+                    .accessibilityLabel("Rétablir l'intensité prévue des efforts")
+            }
+        } else if snap.overrideActive && !snap.autoActive {
             Banner(text: "Consigne manuelle jusqu'au prochain palier", color: Theme.speed, systemImage: "hand.raised.fill")
         }
         if snap.lockedProtocol && snap.protocolModified {

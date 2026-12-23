@@ -52,6 +52,8 @@ consigne ni 0. Les heures relatives `t` sont en secondes depuis `session.startDa
 | `recovery` | FC à l'arrêt de la bande, après 60 s et 120 s |
 | `pilotZoneBounds` | bornes de zones (6 valeurs, comme `zones.bounds`) visées par le pilote Zone 2 Auto **pendant** la séance ; `zones.bounds` suit les réglages actuels. `null` sans phase pilotée |
 | `perceivedExertion` | ressenti saisi après la séance, échelle CR10 de Borg 0–10 (`null` si non renseigné). Saisie en 5 niveaux, enregistrés en CR10 : très facile 1, facile 2, modéré 3, difficile 5, très difficile 7 |
+| `blockFeedback` | simulations de match uniquement : notes par bloc saisies après la séance, `[{block, muscleFatigue, breathing}]` sur 0–10 (champ absent sinon) |
+| `intensityCaps` | simulations de match uniquement : plafonds des efforts posés par une baisse durable puis levés, `[{t, kmh}]` (`kmh` absent = intensité prévue rétablie ; champ absent si aucune réduction) |
 | `events[]` | journal de séance (pauses, reprises, phases, consignes manuelles, écarts, déconnexions, pilote FC) |
 | `distanceMeters`, `steps`, `avgHR`, `maxHR` | totaux (distance du tapis ou intégrée, voir `events`) |
 

@@ -316,6 +316,7 @@ public struct WatchControl: Codable, Equatable, Sendable {
         case .setSpeed: return 5
         // Fin d'accélération : seulement sur le moment (sinon elle clôturerait la phase suivante).
         case .completePhase: return 4
+        case .restoreIntensity: return 8
         }
     }
 

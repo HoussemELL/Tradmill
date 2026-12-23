@@ -41,6 +41,8 @@ struct SessionSnapshot: Equatable {
     /// Protocole de référence verrouillé (Cardio Baseline) et modifié pendant la séance.
     var lockedProtocol = false
     var protocolModified = false
+    /// Efforts plafonnés après une baisse durable (simulation de match) ; nil = intensité prévue.
+    var intensityCap: Double?
 }
 
 /// Orchestration d'une séance : relie TreadCore.WorkoutSession aux services de l'app
@@ -133,6 +135,7 @@ final class SessionService {
         }
         n.lockedProtocol = s.program?.isLocked ?? false
         n.protocolModified = (s.record.manualChanges ?? 0) + (s.record.skippedPhases ?? 0) > 0
+        n.intensityCap = s.intensityCapKmh
         if n != snapshot { snapshot = n }
     }
 }

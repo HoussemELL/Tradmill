@@ -18,6 +18,11 @@ public enum ProgramTemplateID {
     public static let footballEnergyRecovery = "foulee.football-energy-recovery"
     public static let footballRSA = "foulee.football-rsa"
     public static let footballMatchSimulator60 = "foulee.football-match-simulator-60"
+    public static let footballMatchSimulator50 = "foulee.football-match-simulator-50"
+
+    /// Retiré du catalogue en révision 12 (remplacé par Match Simulator 50) : retiré des installations
+    /// existantes, jamais réinstallé ; les séances passées gardent leur copie du programme.
+    public static let retiredInRevision12: Set<String> = [footballMatchSimulator60]
 
     /// Programmes prédéfinis retirés du catalogue en révision 10 : retirés des installations
     /// existantes (l'historique garde sa copie de chaque programme), jamais réinstallés.
@@ -50,7 +55,9 @@ public extension WorkoutProgram {
     ///     les programmes personnels restants (ex. « 12 min rapide ») sont conservés.
     /// 11 : ajout de Football – Match Simulator 60 (foot à 5, périodes « Gardien ») ; aucun autre
     ///     programme ne change.
-    static let templatesRevision = 11
+    /// 12 : Football – Match Simulator 60 remplacé par Football – Match Simulator 50 (50 min, 6 000 m,
+    ///     plus intense) ; aucun autre programme ne change.
+    static let templatesRevision = 12
 
     /// Programmes personnels (sans `templateID`) retirés en révision 10, par nom exact.
     static let retiredProgramNames: Set<String> = [
@@ -93,14 +100,14 @@ public extension WorkoutProgram {
 
     /// Catalogue (ordre d'affichage) : endurance, puis préparation football.
     static var templates: [WorkoutProgram] {
-        [zone2Auto, cardioBaseline, footballEnergyRecovery, footballRSA, footballMatchSimulator60]
+        [zone2Auto, cardioBaseline, footballEnergyRecovery, footballRSA, footballMatchSimulator50]
     }
 
     /// Anciens programmes prédéfinis, retirés du catalogue (révision 10) : définitions gardées pour
     /// relire l'historique et pour les tests, jamais installées.
     static var retiredTemplates: [WorkoutProgram] {
         [zone2Endurance, intervalRun911, footballEndurance1, footballEndurance2, footballEndurance3,
-         hiitRun11, inclineWalk, postMealWalk]
+         hiitRun11, inclineWalk, postMealWalk, footballMatchSimulator60]
     }
 
     static func template(id: String) -> WorkoutProgram? {
@@ -269,7 +276,60 @@ public extension WorkoutProgram {
             treadmillFree: true)
     }
 
-    // MARK: - Football – Match Simulator 60 (foot à 5, permutations au poste de gardien)
+    // MARK: - Football – Match Simulator 50 (foot à 5, plus intense, remplace le 60 en révision 12)
+
+    /// Séquence fournie, à l'identique : 50 min, 6 000 m théoriques (7,2 km/h de moyenne), 14 km/h au
+    /// plus, 600 s à 12–14 km/h dont 540 s à 14, trois périodes « Gardien » à 4 km/h de 2, 4 et 6 min
+    /// (720 s). Blocs de 12, 12 et 14 min. Une baisse de vitesse pendant un effort est maintenue sur les
+    /// efforts suivants jusqu'à ce que l'utilisateur rétablisse l'intensité prévue.
+    static var footballMatchSimulator50: WorkoutProgram {
+        func ph(_ name: String, _ kind: PhaseKind, _ s: Int, _ v: Double) -> ProgramPhase {
+            .init(name: name, kind: kind, durationSeconds: s, speedKmh: v, inclinePercent: flat)
+        }
+        func intense() -> ProgramPhase { ph("Effort intense", .work, 60, 14) }
+        func active() -> ProgramPhase { ph("Récupération active", .recovery, 60, 7) }
+        let b = matchSimulatorBlocks
+        return WorkoutProgram(name: "Football – Match Simulator 50", notes: """
+            Simulation intense d'un match de foot à 5 sur tapis : 50 min, 6 000 m théoriques (7,2 km/h de \
+            moyenne), 14 km/h au plus, 10 min à 12–14 km/h. Trois blocs (mise en rythme, haute intensité, \
+            résistance à la fatigue) et trois périodes « Gardien » de 2, 4 et 6 min à 4 km/h. Objectif : \
+            récupération énergétique entre les accélérations et résistance à la fatigue musculaire. \
+            Transitions progressives conservées ; la vitesse n'est jamais augmentée pour rattraper la \
+            distance. Si vous réduisez la vitesse pendant un effort, la réduction est gardée pour les efforts \
+            suivants jusqu'à « Rétablir l'intensité ». Séquence identique à chaque séance.
+            """, items: [
+                .phase(ph("Échauffement", .warmup, 120, 4)),
+                .phase(ph("Échauffement", .warmup, 180, 6)),
+                .phase(ph("Échauffement", .warmup, 180, 8)),
+                .block(.init(name: b[0], repeatCount: 1, phases: [
+                    ph("Course", .steady, 120, 8),
+                    ph("Effort", .work, 60, 12),
+                    ph("Récupération", .recovery, 60, 6),
+                    intense(),
+                    ph("Récupération", .recovery, 60, 6),
+                    ph("Gardien · 2 min", .recovery, 120, 4),
+                    intense(),
+                    ph("Récupération", .recovery, 60, 6),
+                    ph("Course", .steady, 120, 8),
+                ])),
+                .block(.init(name: b[1], repeatCount: 1, phases: [
+                    intense(), active(), intense(), active(),
+                    ph("Gardien · 4 min", .recovery, 240, 4),
+                    intense(), active(), intense(), active(),
+                ])),
+                .block(.init(name: b[2], repeatCount: 1, phases: [
+                    ph("Marche", .recovery, 60, 4.5),
+                    intense(), active(), intense(), active(),
+                    ph("Gardien · 6 min", .recovery, 360, 4),
+                    intense(), active(),
+                    ph("Marche", .recovery, 60, 4.5),
+                ])),
+                .phase(ph("Retour au calme", .cooldown, 240, 4)),
+            ], templateID: ProgramTemplateID.footballMatchSimulator50, locked: true, protocolVersion: 1,
+            durableReduction: true)
+    }
+
+    // MARK: - Football – Match Simulator 60 (retiré en révision 12)
 
     /// Noms des trois blocs comparés dans le bilan.
     public static let matchSimulatorBlocks = ["Bloc 1 – Mise en rythme", "Bloc 2 – Haute intensité",
@@ -409,6 +469,7 @@ public enum TemplateLibrary {
         a.protocolSignature == b.protocolSignature && a.name == b.name && a.notes == b.notes
             && a.isLocked == b.isLocked && a.protocolVersion == b.protocolVersion && a.level == b.level
             && a.isAdvanced == b.isAdvanced && a.variants == b.variants && a.isTreadmillFree == b.isTreadmillFree
+            && a.keepsReducedIntensity == b.keepsReducedIntensity
     }
 
     public static func plan(installed: [WorkoutProgram], seededIDs: [String], installedRevision: Int,
@@ -451,6 +512,13 @@ public enum TemplateLibrary {
                           WorkoutProgram.retiredProgramNames.contains(p.name.trimmingCharacters(in: .whitespacesAndNewlines)) {
                     removals.append(p.id)
                 }
+            }
+        }
+        // Révision 12 : Match Simulator 60 retiré (remplacé par Match Simulator 50).
+        if installedRevision < 12 {
+            for p in installed where p.templateID.map(ProgramTemplateID.retiredInRevision12.contains) == true
+                && !removals.contains(p.id) {
+                removals.append(p.id)
             }
         }
         if installedRevision < 3 {

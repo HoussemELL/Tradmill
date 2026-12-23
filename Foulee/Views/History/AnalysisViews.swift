@@ -592,7 +592,7 @@ struct RepetitionCard: View {
     }
 }
 
-// MARK: - Football – Match Simulator 60
+// MARK: - Simulations de match (Football – Match Simulator)
 
 /// Comparaison des trois blocs : distance réelle, FC moyenne et maximale, temps par zone,
 /// récupération 30/60 s après les efforts, fatigue musculaire et difficulté respiratoire (0–10).
@@ -764,7 +764,7 @@ struct GoalkeeperCard: View {
             }
             if let e = summary.evolution { Label(e, systemImage: "arrow.down.heart").font(.caption) }
             comparison
-            Text("Baisse de FC depuis le début de la période (fin de l'action rapide), en marchant à 4 km/h : c'est une récupération active, pas au repos. Elle reflète la récupération cardiaque ; ce n'est pas une mesure directe de la fonction mitochondriale.")
+            Text("Baisse de FC depuis le début de la période Gardien, en marchant à 4 km/h : c'est une récupération active, pas au repos. Elle reflète la récupération cardiaque ; ce n'est pas une mesure directe de la fonction mitochondriale.")
                 .font(.caption2).foregroundStyle(.secondary)
         }
         .padding()

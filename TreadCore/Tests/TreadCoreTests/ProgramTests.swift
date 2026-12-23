@@ -202,8 +202,8 @@ final class ProgramTests: XCTestCase {
 
     func testTemplatesAreValidForURTM047() {
         let caps = TreadmillProfile.urtm047.fallbackCapabilities
-        // Match Simulator 60 : conçu pour le RUN100 (14 km/h), hors de portée d'un tapis à 12 km/h.
-        for t in WorkoutProgram.templates where t.templateID != ProgramTemplateID.footballMatchSimulator60 {
+        // Match Simulator 50 : conçu pour le RUN100 (14 km/h), hors de portée d'un tapis à 12 km/h.
+        for t in WorkoutProgram.templates where t.templateID != ProgramTemplateID.footballMatchSimulator50 {
             // Tel que lancé : vitesse d'effort ramenée au maximum du tapis.
             XCTAssertTrue(ProgramValidator.validate(t.configured(treadmillMaxKmh: caps.speed.maxKmh), against: caps).isEmpty, t.name)
         }

@@ -157,7 +157,10 @@ struct PrepareSessionView: View {
         let gk = p.schedule.filter { $0.phase.isGoalkeeper }.map { "\($0.phase.durationSeconds / 60)" }.joined(separator: ", ")
         return "Distance théorique \(Int(naive.rounded())) m ; prévue avec les transitions progressives ≈ \(Int(estimate.rounded())) m. "
             + "Périodes Gardien de \(gk) min à 4 km/h. La vitesse n'est jamais augmentée pour rattraper la distance ; "
-            + "vous pouvez la réduire à tout moment (bouton −), jusqu'à la phase suivante. Séquence identique à chaque séance."
+            + (p.keepsReducedIntensity
+               ? "si vous la réduisez pendant un effort (bouton −), les efforts suivants restent plafonnés jusqu'à « Rétablir ». "
+               : "vous pouvez la réduire à tout moment (bouton −), jusqu'à la phase suivante. ")
+            + "Séquence identique à chaque séance."
     }
 
     private static var distanceCache: [String: Double] = [:]

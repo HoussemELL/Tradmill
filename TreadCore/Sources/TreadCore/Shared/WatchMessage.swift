@@ -68,6 +68,8 @@ public enum WatchRemoteCommand: String, Codable, Sendable {
     case setSpeed
     /// « Accélération terminée » (séance sans tapis) : clôt la phase en cours.
     case completePhase
+    /// Lève le plafond d'intensité posé par une baisse durable (simulations de match).
+    case restoreIntensity
 }
 
 /// État de la séance envoyé à la Watch. La Watch affiche sa propre FC (capteur local) et calcule
@@ -127,6 +129,8 @@ public struct WatchLiveStatus: Codable, Equatable, Sendable {
     public var repetitionsPlanned: Int?
     /// La phase suivante est une accélération (décompte 3, 2, 1 sur la montre).
     public var nextOpenPhase: Bool?
+    /// Efforts plafonnés à cette vitesse après une baisse durable (nil : intensité prévue).
+    public var intensityCapKmh: Double?
 
     public init(state: State, stateLabel: String, programName: String?, activeSeconds: Double, speedKmh: Double?,
                 inclinePercent: Double?, targetSpeedKmh: Double, targetInclinePercent: Double, phaseName: String?,
@@ -239,6 +243,13 @@ public extension WatchLiveStatus {
             alert: s.lastAlert, beltStartDate: s.record.beltStartDate, pauses: closedPauses(s.record),
             watchHeartRateAge: watchHeartRateAge(s, now: now))
             .withGuided(s, position: pos)
+            .withIntensityCap(s.intensityCapKmh)
+    }
+
+    func withIntensityCap(_ cap: Double?) -> WatchLiveStatus {
+        var st = self
+        st.intensityCapKmh = cap
+        return st
     }
 
     /// Champs propres à une séance sans tapis.

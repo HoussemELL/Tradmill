@@ -146,6 +146,10 @@ public struct RythmeSessionExport: Codable, Equatable, Sendable {
     public var recovery: Recovery?
     /// Échelle CR10 de Borg (0–10), saisie par l'utilisateur ; nil si non renseigné.
     public var perceivedExertion: Int?
+    /// Simulations de match : fatigue musculaire et difficulté respiratoire notées par bloc (0–10).
+    public var blockFeedback: [BlockFeedback]?
+    /// Plafonds d'intensité posés puis levés (baisse durable des efforts) ; nil si aucun.
+    public var intensityCaps: [IntensityCapChange]?
     /// Bornes de zones (6 valeurs, comme `zones.bounds`) visées par le pilote FC pendant la
     /// séance ; `zones.bounds` suit les réglages actuels. nil sans phase pilotée.
     public var pilotZoneBounds: [Int]?
@@ -213,6 +217,8 @@ public struct RythmeSessionExport: Codable, Equatable, Sendable {
             Recovery(hrAtStop: $0.hrAtStop, hrAfter60: $0.hrAfter60, hrAfter120: $0.hrAfter120)
         }
         perceivedExertion = r.perceivedExertion
+        blockFeedback = r.blockFeedback
+        intensityCaps = r.intensityCaps
         pilotZoneBounds = r.effectivePilotZoneBounds
         distanceMeters = r.distanceMeters
         steps = r.steps

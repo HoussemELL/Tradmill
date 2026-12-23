@@ -11,7 +11,7 @@ public struct GoalkeeperPeriodStat: Equatable, Sendable, Identifiable {
     public let end: Double
     /// FC maximale des 60 s précédant la période (action rapide).
     public let peakBefore: Int?
-    /// FC au début de la période (fin de l'action rapide).
+    /// FC au début de la période (fin de l'effort ou de la récupération qui la précède).
     public let hrAtStart: Int?
     public let drop30: Int?
     public let drop60: Int?
@@ -47,7 +47,7 @@ public struct GoalkeeperHistoryEntry: Equatable, Sendable, Identifiable {
     public var meanHRAtEnd: Double? { RepetitionSummary.mean(hrAtEnd.compactMap { $0 }) }
 }
 
-/// Bilan des périodes « Gardien » (Football – Match Simulator 60) : FC au début, baisse à 30, 60
+/// Bilan des périodes « Gardien » (simulations de match) : FC au début, baisse à 30, 60
 /// et 120 s, FC en fin de période, retour sous la zone 2, et comparaison avec les séances du même
 /// déroulé (même empreinte de protocole, donc même séquence).
 public enum GoalkeeperAnalysis {

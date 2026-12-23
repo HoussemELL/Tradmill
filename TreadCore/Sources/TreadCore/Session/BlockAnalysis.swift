@@ -12,7 +12,7 @@ public struct BlockRecovery: Equatable, Sendable, Identifiable {
     public let recoverySeconds: Double
 }
 
-/// Indicateurs d'un bloc nommé (Football – Match Simulator 60).
+/// Indicateurs d'un bloc nommé (simulations de match).
 public struct BlockStat: Equatable, Sendable, Identifiable {
     public var id: String { name }
     public let number: Int

@@ -503,6 +503,12 @@ struct SpeedPage: View {
             .disabled(!active)
             if !linked {
                 Text("iPhone non relié").font(.caption2).foregroundStyle(.orange)
+            } else if let cap = l?.intensityCapKmh {
+                Button { manager.requestRestoreIntensity() } label: {
+                    Text(String(format: "Efforts ≤ %.1f · Rétablir", cap)).font(.system(size: 11)).frame(maxWidth: .infinity)
+                }
+                .tint(WatchStyle.speed)
+                .accessibilityLabel(String(format: "Efforts plafonnés à %.1f km/h. Rétablir l'intensité prévue.", cap))
             } else if let a = l?.autopilotStatus, l?.autopilotManual != true {
                 Text("Pilotage FC actif : changer la vitesse le suspend").font(.system(size: 10)).foregroundStyle(.secondary)
                     .accessibilityLabel(a)
