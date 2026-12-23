@@ -1,11 +1,11 @@
 # Programmes prédéfinis, pilotage Zone 2 et Apple Watch
 
 Toutes les vitesses sont en km/h. Les programmes sont installés au premier lancement (et
-ajoutés à une installation existante). Ils sont tous **verrouillés** (révision 10) : chaque
+ajoutés à une installation existante). Ils sont tous **verrouillés** (révision 11) : chaque
 séance est comparée aux précédentes du même programme. Pour une variante, dupliquez-le ;
-*Programmes › + › Réinitialiser les programmes prédéfinis* remet les quatre programmes en place.
+*Programmes › + › Réinitialiser les programmes prédéfinis* remet les cinq programmes en place.
 
-## 1. La bibliothèque (révision 10)
+## 1. La bibliothèque (révision 11)
 
 Révision 10 (22/12) : **catalogue réduit à quatre programmes prédéfinis**, plus vos programmes
 personnels (dont « 12 min rapide », conservé tel quel). Sur une installation existante, au premier
@@ -22,6 +22,9 @@ lancement de la nouvelle version :
 - Zone 2 Auto et Cardio Baseline ne changent pas (mêmes identifiants, mêmes étapes, mêmes séries
   de comparaison).
 
+Révision 11 (23/12) : ajout de **Football – Match Simulator 60**. Aucun autre programme ne change ;
+l'historique n'est pas touché.
+
 Les révisions précédentes (7 : passage au RUN100 à plat ; 8 : plafond de Zone 2 Auto à 9 km/h ;
 9 : Zone 2 Endurance à 8,5 puis 8 km/h) restent décrites dans l'historique Git.
 
@@ -30,6 +33,7 @@ Les révisions précédentes (7 : passage au RUN100 à plat ; 8 : plafond de Zon
 | **Zone 2 Auto** ❤️ | 5 | 35 min | 5 min 4,0 → 5,5 progressif → 25 min pilotées par la FC (départ : vitesse tenue en zone 2 la dernière fois, sinon 5,8 ; limites 4–9) → 5 min 4,0 → 3,5 |
 | **Cardio Baseline** | 3 | 30 min | 5 min · 4,0 → 20 min · 6,0 → 5 min · 3,8 |
 | **Football – Energy Recovery** | 1 | 27 / 30 / 33 min | 3 min · 5 → 3 min · 7 → 4 min · 9 → **N × (2 min · effort + 1 min · 5)** → 5 min · 4 ; N = 4 (niveau 1), 5 (niveau 2), 6 (niveau 3 ⚠️) ; effort 14 km/h proposés, réglable avant le départ |
+| **Football – Match Simulator 60** ⚽ | 1 | 60 min | échauffement 10 min → 3 blocs de 15 min avec une période « Gardien » à 4 km/h dans chacun (4, 2 puis 6 min) → 5 min · 4 ; 6 000 m théoriques, 14 km/h au plus (détail plus bas) |
 | **Football – RSA** 🏃 | 1 | ≈ 24 min | dehors, sans tapis : 10 min d'échauffement progressif → 2 séries de 5 accélérations de 15–20 m (40 s de récupération entre les accélérations, 3 min entre les séries) → 5 min de retour au calme |
 
 ⚠️ **Avancé** : le départ (iPhone ou Watch) demande une confirmation explicite.
@@ -68,6 +72,47 @@ guidé, la montre fournit la FC et sert de télécommande.
 - La séance est enregistrée dans l'historique habituel ; dans Santé : fractionné (HIIT), en
   extérieur (par la montre si son exercice a tourné).
 
+### Football – Match Simulator 60 (tapis)
+
+Simulation d'un match de foot à 5, construite à partir de sept matchs réels et des mesures du
+RUN100 : 60 min, **6 000 m théoriques**, 14 km/h au plus. Objectif : récupération énergétique entre
+les efforts et résistance à la fatigue musculaire. Pour les **permutations au poste de gardien**
+(après chaque but encaissé), trois marches à 4 km/h de la séquence de base deviennent des périodes
+« Gardien » de **4, 2 puis 6 min**, à des moments irréguliers (15:00, 27:00, 44:00), chacune
+précédée et suivie d'un effort rapide. Dans chaque bloc, les durées et vitesses de la base sont
+conservées et seulement réordonnées : même durée (15 min) et même distance théorique par bloc.
+
+| Partie | Étapes (durée · km/h) | Distance théorique |
+|---|---|---|
+| Échauffement (10 min) | 4 min · 4 → 3 min · 6 → 3 min · 8 | 967 m |
+| Bloc 1 – Mise en rythme (15 min) | 3 min · 4 → 1 min · 8 → 1 min · **14** → **Gardien 4 min · 4** → 1 min · **12** → 1 min · 8 → 2 min · 5 → 2 min · 4 | 1 467 m |
+| Bloc 2 – Haute intensité (15 min) | 1 min · 6 → 1 min · **13** → **Gardien 2 min · 4** → 1 min · **14** → 1 min · 5 → 1 min · 6 → 1 min · 14 → 2 min · 5 → 1 min · 6 → 4 min · 4 | 1 633 m |
+| Bloc 3 – Résistance à la fatigue (15 min) | 1 min · 4 → 2 min · 7 → 1 min · **14** → **Gardien 6 min · 4** → 1 min · **14** → 2 min · 7 → 2 min · 6 | 1 600 m |
+| Retour au calme (5 min) | 5 min · 4 | 333 m |
+
+- **Distance prévue avec les transitions progressives** : ≈ 6 008 m. Le calcul simule les paliers de
+  1 km/h mesurés sur le RUN100 (un palier toutes les ~1,65 s ; validé à 11 m près sur la séance
+  Energy Recovery du 22/12). L'écran Séance affiche les deux valeurs. La vitesse n'est **jamais**
+  augmentée pour rattraper la distance.
+- **Réduire l'intensité** : bouton − pendant la séance, à tout moment ; la phase suivante reprend la
+  vitesse prévue. La modification est notée dans la séance.
+- **Séquence figée** : identique à chaque séance (même empreinte) ; seules les séances de cette
+  séquence sont comparées entre elles.
+- Une marche à 4 km/h n'est pas un vrai poste de gardien : la récupération mesurée est active.
+
+**Bilan spécifique** (fin de séance et historique ; remplace la liste des 30 phases) :
+
+- **Les trois blocs** : distance réelle et théorique, FC moyenne et maximale, temps par zone, baisse
+  de FC 30 et 60 s après chaque effort (seulement si l'effort suivant ne commence pas avant), et deux
+  notes à saisir de 0 à 10 : **fatigue musculaire** et **difficulté respiratoire**. Elles sont
+  enregistrées dans la séance (et dans les sauvegardes JSON). Lecture rapide (bloc le plus coûteux,
+  récupération au fil des blocs) et tableau des séances précédentes de la même séquence.
+- **Récupération pendant les périodes Gardien** : FC au début de la période (fin de l'effort rapide),
+  baisse à 30 s, 60 s et 2 min (2 min seulement pour les périodes de 4 et 6 min), FC en fin de
+  période et minimale, délai avant de repasser sous la zone 2, évolution d'une période à l'autre,
+  et comparaison avec les séances précédentes de la même séquence. Ce n'est pas une mesure directe
+  de la fonction mitochondriale.
+
 ### Bilan des répétitions (les deux programmes football)
 
 Dans le bilan de fin de séance et dans l'historique, la carte **Répétitions** (ou **Accélérations**)
@@ -89,6 +134,7 @@ n'apparaissent pas dans *Historique › Progression*, qui compare une phase à v
 | Test de référence (toutes les 2 semaines, à la place de Zone 2) | Cardio Baseline |
 | Préparation football sur tapis : récupération entre efforts intenses | Football – Energy Recovery (niveau 1, puis 2, puis 3) |
 | Préparation football dehors : sprints répétés | Football – RSA |
+| Simulation de match (foot à 5, permutations au poste de gardien) | Football – Match Simulator 60 |
 
 Foulée ne recommande aucune séance automatiquement. Une semaine avec un match intense, trois
 séances de musculation et une cheville à ménager, privilégiez Zone 2 Auto ou une marche plutôt

@@ -32,8 +32,10 @@ struct ProgramSegmentsView: View {
                     segmentRow(p, indent: false)
                 case let .block(b):
                     VStack(alignment: .leading, spacing: 4) {
-                        Label("Répéter \(b.repeatCount) fois · \(Format.duration(TimeInterval(item.durationSeconds)))",
-                              systemImage: "repeat")
+                        Label(b.repeatCount == 1 && !b.name.isEmpty
+                                  ? "\(b.name) · \(Format.duration(TimeInterval(item.durationSeconds)))"
+                                  : "Répéter \(b.repeatCount) fois · \(Format.duration(TimeInterval(item.durationSeconds)))",
+                              systemImage: b.repeatCount == 1 ? "square.stack" : "repeat")
                             .font(.subheadline.bold())
                         ForEach(b.phases) { p in segmentRow(p, indent: true) }
                     }

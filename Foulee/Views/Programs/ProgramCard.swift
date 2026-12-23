@@ -18,7 +18,7 @@ enum ProgramCategory: Int, CaseIterable, Identifiable {
     var subtitle: String {
         switch self {
         case .endurance: return "Zone 2 et test de référence"
-        case .football: return "Récupération entre les efforts, sprints répétés"
+        case .football: return "Récupération entre les efforts, sprints répétés, match"
         case .personal: return "Créés, dupliqués ou importés"
         }
     }
@@ -27,7 +27,8 @@ enum ProgramCategory: Int, CaseIterable, Identifiable {
         switch p.templateID {
         case ProgramTemplateID.zone2Auto?, ProgramTemplateID.cardioBaseline?:
             return .endurance
-        case ProgramTemplateID.footballEnergyRecovery?, ProgramTemplateID.footballRSA?:
+        case ProgramTemplateID.footballEnergyRecovery?, ProgramTemplateID.footballRSA?,
+             ProgramTemplateID.footballMatchSimulator60?:
             return .football
         default:
             return .personal
@@ -43,6 +44,7 @@ enum ProgramStyle {
         case ProgramTemplateID.cardioBaseline?: return "gauge.with.dots.needle.33percent"
         case ProgramTemplateID.footballEnergyRecovery?: return "figure.soccer"
         case ProgramTemplateID.footballRSA?: return "bolt.fill"
+        case ProgramTemplateID.footballMatchSimulator60?: return "sportscourt.fill"
         default: return p.isTreadmillFree ? "figure.run" : p.hasAutoSpeed ? "heart.circle.fill" : (p.maxSpeedKmh >= 8 ? "figure.run" : "figure.walk")
         }
     }
@@ -66,6 +68,11 @@ enum ProgramStyle {
         }
         var parts = ["\(minutes) min"]
         if let lvl = p.levelLabel { parts.append(lvl) }
+        if p.hasGoalkeeperPeriods {
+            // Simulation de match : distance théorique (durée × vitesse) et nombre de périodes Gardien.
+            parts.append(String(format: "%.1f km", ProgramDistance.naiveMeters(p) / 1000).replacingOccurrences(of: ".", with: ","))
+            parts.append("\(p.schedule.filter { $0.phase.isGoalkeeper }.count) périodes Gardien")
+        }
         if let lo = speeds.min(), let hi = speeds.max() {
             parts.append(abs(hi - lo) < 0.05 ? "\(Format.speed(hi)) km/h" : "\(Format.speed(lo))–\(Format.speed(hi)) km/h")
         }

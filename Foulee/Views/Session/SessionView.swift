@@ -148,6 +148,20 @@ struct PrepareSessionView: View {
         .sheet(isPresented: $showDevicePicker) { DevicePickerView(role: .treadmill) }
     }
 
+    /// Simulation de match : distance théorique et prévue (transitions comprises), réduction manuelle.
+    private func matchText(_ p: WorkoutProgram) -> String {
+        let naive = ProgramDistance.naiveMeters(p)
+        let key = p.protocolSignature
+        let estimate = Self.distanceCache[key] ?? ProgramDistance.estimatedMeters(p)
+        Self.distanceCache[key] = estimate
+        let gk = p.schedule.filter { $0.phase.isGoalkeeper }.map { "\($0.phase.durationSeconds / 60)" }.joined(separator: ", ")
+        return "Distance théorique \(Int(naive.rounded())) m ; prévue avec les transitions progressives ≈ \(Int(estimate.rounded())) m. "
+            + "Périodes Gardien de \(gk) min à 4 km/h. La vitesse n'est jamais augmentée pour rattraper la distance ; "
+            + "vous pouvez la réduire à tout moment (bouton −), jusqu'à la phase suivante. Séquence identique à chaque séance."
+    }
+
+    private static var distanceCache: [String: Double] = [:]
+
     private func selectedDetail(_ p: WorkoutProgram) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -164,7 +178,10 @@ struct PrepareSessionView: View {
                       systemImage: "figure.run")
                     .font(.caption).foregroundStyle(Theme.accent)
             }
-            if p.isLocked {
+            if p.hasGoalkeeperPeriods {
+                Label(matchText(p), systemImage: "sportscourt")
+                    .font(.caption).foregroundStyle(Theme.accent)
+            } else if p.isLocked {
                 Label("Programme verrouillé : chaque séance est comparée aux précédentes. Pour qu'elle compte, ne changez pas la vitesse et ne passez aucune étape.",
                       systemImage: "lock.fill")
                     .font(.caption).foregroundStyle(.secondary)

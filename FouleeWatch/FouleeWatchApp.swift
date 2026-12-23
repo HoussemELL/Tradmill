@@ -329,7 +329,7 @@ struct ProgramDetailView: View {
                 Text("Étapes").font(.headline).padding(.top, 4)
                 ForEach(Array(program.groups.enumerated()), id: \.offset) { _, g in
                     if g.isBlock {
-                        Text("Répéter \(g.repeatCount) ×").font(.caption.bold()).foregroundStyle(.secondary)
+                        Text(g.title).font(.caption.bold()).foregroundStyle(.secondary)
                     }
                     ForEach(Array(g.steps.enumerated()), id: \.offset) { _, s in
                         StepRow(step: s).padding(.leading, g.isBlock ? 8 : 0)

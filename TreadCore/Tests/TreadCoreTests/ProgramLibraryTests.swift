@@ -13,14 +13,20 @@ final class ProgramLibraryTests: XCTestCase {
 
     func testLibraryWithExactSegmentsAndMinimumIncline() {
         let t = WorkoutProgram.templates
-        XCTAssertEqual(t.map(\.name), ["Zone 2 Auto", "Cardio Baseline", "Football – Energy Recovery", "Football – RSA"])
-        XCTAssertEqual(t.map { $0.totalDurationSeconds / 60 }, [35, 30, 27, 25])
+        XCTAssertEqual(t.map(\.name), ["Zone 2 Auto", "Cardio Baseline", "Football – Energy Recovery", "Football – RSA",
+                                       "Football – Match Simulator 60"])
+        XCTAssertEqual(t.map { $0.totalDurationSeconds / 60 }, [35, 30, 27, 25, 60])
         XCTAssertEqual(Set(t.compactMap(\.templateID)).count, t.count, "aucun doublon")
         for p in t {
             // Programme tel que lancé : vitesse d'effort ramenée au maximum du tapis (12 km/h ici).
+            // Match Simulator 60 : conçu pour le RUN100 (sprints à 14 km/h), refusé sur un tapis à 12.
             let launch = p.configured(treadmillMaxKmh: caps.speed.maxKmh)
-            XCTAssertTrue(ProgramValidator.validate(launch, against: caps).isEmpty,
-                          "\(p.name) : \(ProgramValidator.validate(launch, against: caps))")
+            if p.templateID == ProgramTemplateID.footballMatchSimulator60 {
+                XCTAssertFalse(ProgramValidator.validate(launch, against: caps).isEmpty)
+            } else {
+                XCTAssertTrue(ProgramValidator.validate(launch, against: caps).isEmpty,
+                              "\(p.name) : \(ProgramValidator.validate(launch, against: caps))")
+            }
             XCTAssertNotNil(p.templateID)
             XCTAssertNotNil(p.protocolVersion)
             XCTAssertTrue(p.schedule.allSatisfy { $0.phase.inclinePercent == WorkoutProgram.templateIncline },
@@ -230,9 +236,9 @@ final class ProgramLibraryTests: XCTestCase {
         for p in [quick, other, copy, z2, baseline] {
             XCTAssertFalse(removed.contains(p.id), "\(p.name) conservé")
         }
-        XCTAssertEqual(Set(plan.addedNames), ["Football – Energy Recovery", "Football – RSA"])
+        XCTAssertEqual(Set(plan.addedNames), ["Football – Energy Recovery", "Football – RSA", "Football – Match Simulator 60"])
         XCTAssertTrue(plan.updatedNames.isEmpty, "Zone 2 Auto et Cardio Baseline inchangés")
-        XCTAssertEqual(plan.revision, 10)
+        XCTAssertEqual(plan.revision, 11)
         // Après application : catalogue = 4 prédéfinis + programmes personnels gardés ; rien ne revient.
         let after = installed.filter { !removed.contains($0.id) } + plan.upserts
         XCTAssertEqual(Set(after.compactMap(\.templateID)), Set(WorkoutProgram.templates.compactMap(\.templateID)))

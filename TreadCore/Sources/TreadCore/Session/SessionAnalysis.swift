@@ -102,12 +102,20 @@ public enum SessionAnalysis {
     /// chaque mesure de FC horodatée (`heartRate[]`) compte jusqu'à la mesure suivante, au plus
     /// `zoneHoldSeconds`, dans la zone de sa valeur, et seulement sur les périodes où la bande
     /// tournait (`activeIntervals`). Sans mesures horodatées (anciennes séances) : échantillons 1 Hz.
-    public static func zoneSeconds(_ r: SessionRecord, zones: HeartZoneSettings) -> [Double] {
+    /// `window` (s depuis `startDate`) : limite le calcul à une partie de la séance (un bloc).
+    public static func zoneSeconds(_ r: SessionRecord, zones: HeartZoneSettings,
+                                   window: (start: Double, end: Double)? = nil) -> [Double] {
         var out = Array(repeating: 0.0, count: 6)
-        let active = activeIntervals(r)
+        var active = activeIntervals(r)
+        if let w = window {
+            active = active.compactMap { iv in
+                let lo = max(iv.start, w.start), hi = min(iv.end, w.end)
+                return hi > lo ? (lo, hi) : nil
+            }
+        }
         guard let readings = r.heartRateReadings?.sorted(by: { $0.t < $1.t }), !readings.isEmpty else {
             var time = ZoneTimeAccumulator()
-            for s in r.samples {
+            for s in r.samples where window.map({ s.t >= $0.start && s.t < $0.end }) ?? true {
                 if s.paused { time.interrupt() } else { time.add(zone: s.hr.map { zones.zone(for: $0) }, at: s.t) }
             }
             return time.seconds
@@ -292,7 +300,9 @@ public enum ProgressAnalysis {
         guard let sig = r.programSignature, let program = r.program else { return nil }
         // Programmes à efforts répétés (niveaux, ou sans tapis) : comparés répétition par
         // répétition (`RepetitionAnalysis.history`), pas sur une phase à vitesse fixe.
-        if program.variants != nil || program.isTreadmillFree { return nil }
+        // Simulation de match : séquence irrégulière, comparée par période « Gardien »
+        // (`GoalkeeperAnalysis.history`), pas sur sa plus longue phase.
+        if program.variants != nil || program.isTreadmillFree || program.hasGoalkeeperPeriods { return nil }
         let isAuto = program.hasAutoSpeed
         var reasons: [String] = []
         if r.simulated { reasons.append("simulée") }

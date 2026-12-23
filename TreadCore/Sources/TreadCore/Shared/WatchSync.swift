@@ -46,6 +46,21 @@ public struct WatchProgramGroup: Codable, Equatable, Hashable, Sendable {
     public var isBlock: Bool
     public var repeatCount: Int
     public var steps: [WatchProgramStep]
+    /// Nom du bloc (affiché à la place de « Répéter 1 × » pour un bloc joué une fois).
+    public var name: String?
+
+    public init(isBlock: Bool, repeatCount: Int, steps: [WatchProgramStep], name: String? = nil) {
+        self.isBlock = isBlock
+        self.repeatCount = repeatCount
+        self.steps = steps
+        self.name = name
+    }
+
+    /// « Bloc 1 – Mise en rythme » ou « Répéter 4 × ».
+    public var title: String {
+        if repeatCount <= 1, let n = name, !n.isEmpty { return n }
+        return "Répéter \(repeatCount) ×"
+    }
 }
 
 /// Résumé d'un programme pour la montre (liste et détail).
@@ -86,7 +101,8 @@ public struct WatchProgramSummary: Codable, Equatable, Hashable, Sendable, Ident
                 return WatchProgramGroup(isBlock: false, repeatCount: 1, steps: [WatchProgramStep(ph, treadmillFree: p.isTreadmillFree)])
             case let .block(b):
                 return WatchProgramGroup(isBlock: true, repeatCount: b.repeatCount,
-                                         steps: b.phases.map { WatchProgramStep($0, treadmillFree: p.isTreadmillFree) })
+                                         steps: b.phases.map { WatchProgramStep($0, treadmillFree: p.isTreadmillFree) },
+                                         name: b.name)
             }
         }
         suggestsRunning = p.suggestsRunning

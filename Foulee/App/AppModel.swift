@@ -543,8 +543,8 @@ final class AppModel {
     /// Séance définitive (arrêt réel de la bande + 2 min de FC de récupération) : écriture Santé.
     private func sessionFinalized(_ record: SessionRecord) {
         var r = finalizeSteps(record)
-        // Le ressenti a pu être saisi pendant les 2 min de FC de récupération.
-        r.perceivedExertion = dataStore.record(id: r.id)?.perceivedExertion ?? r.perceivedExertion
+        // Le ressenti (global et par bloc) a pu être saisi pendant les 2 min de FC de récupération.
+        r.keepUserInput(from: dataStore.record(id: r.id))
         let usedWatch = watchOwnedSessions.removeValue(forKey: r.id) ?? false
         if usedWatch {
             r.healthStatus = .ownedByWatch
@@ -560,7 +560,7 @@ final class AppModel {
         Task { @MainActor [weak self] in
             guard let self else { return }
             var updated = await self.writeToHealth(r)
-            updated.perceivedExertion = self.dataStore.record(id: r.id)?.perceivedExertion ?? updated.perceivedExertion
+            updated.keepUserInput(from: self.dataStore.record(id: r.id))
             self.dataStore.upsert(updated)
         }
     }
@@ -623,7 +623,7 @@ final class AppModel {
         var f = StepReconciliation.finalize(r, healthWatchSteps: healthSteps, calibration: stepCalibration,
                                             walkingStepLength: settings.session.strideLengthMeters)
         f.stepsReconciled = true
-        f.perceivedExertion = dataStore.record(id: r.id)?.perceivedExertion ?? f.perceivedExertion
+        f.keepUserInput(from: dataStore.record(id: r.id))
         if f.steps != r.steps || f.stepsSource != r.stepsSource || f.watchSteps != r.watchSteps {
             var parts: [String] = []
             if let h = healthSteps { parts.append("\(h) pas de la montre relus dans Santé (direct : \(live.map(String.init) ?? "aucun"))") }
@@ -712,7 +712,7 @@ final class AppModel {
         let (updated, message) = await health.recoverFullSession(record, bodyMassKg: mass, onlyIfPartialExists: automatic)
         if let u = updated {
             var keep = u
-            keep.perceivedExertion = dataStore.record(id: u.id)?.perceivedExertion ?? u.perceivedExertion
+            keep.keepUserInput(from: dataStore.record(id: u.id))
             dataStore.upsert(keep)
         }
         log.log(.health, "Récupération Santé : \(message)")
@@ -774,6 +774,16 @@ final class AppModel {
     func setPerceivedExertion(_ value: Int?, for id: UUID) {
         guard var r = dataStore.record(id: id) else { return }
         r.perceivedExertion = value.map { min(max($0, 0), 10) }
+        dataStore.upsert(r)
+    }
+
+    /// Ressenti d'un bloc (fatigue musculaire, difficulté respiratoire, 0–10), saisi après la séance.
+    /// Lit la séance enregistrée et ne change que le champ voulu (l'autre note est conservée).
+    func updateBlockFeedback(_ block: String, for id: UUID, _ change: (inout BlockFeedback) -> Void) {
+        guard var r = dataStore.record(id: id) else { return }
+        var f = r.feedback(for: block) ?? BlockFeedback(block: block)
+        change(&f)
+        r.setFeedback(f)
         dataStore.upsert(r)
     }
 

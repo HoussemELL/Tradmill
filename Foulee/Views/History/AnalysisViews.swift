@@ -154,8 +154,16 @@ struct SessionInsightsView: View {
             if isRepetitionProgram, let reps = RepetitionAnalysis.summary(record) {
                 RepetitionCard(record: record, summary: reps)
             }
+            // Simulation de match : comparaison des blocs et récupération pendant les périodes Gardien
+            // (à la place de la liste des 30 phases).
+            let isMatch = record.program?.hasGoalkeeperPeriods == true
+            if isMatch {
+                let blocks = BlockAnalysis.blocks(record)
+                if !blocks.isEmpty { BlocksCard(record: record, blocks: blocks) }
+                if let gk = GoalkeeperAnalysis.summary(record) { GoalkeeperCard(record: record, summary: gk) }
+            }
             let stats = SessionAnalysis.phaseStats(record)
-            if !stats.isEmpty && record.program?.isTreadmillFree != true { IntervalStatsCard(stats: stats) }
+            if !isMatch && !stats.isEmpty && record.program?.isTreadmillFree != true { IntervalStatsCard(stats: stats) }
             if let rec = SessionAnalysis.postStopRecovery(record) { RecoveryCard(recovery: rec) }
             if !isRepetitionProgram, let entry = ProgressAnalysis.entry(for: record) { ComparabilityCard(entry: entry) }
         }
@@ -579,6 +587,254 @@ struct RepetitionCard: View {
             }
         } else {
             Text("Première séance de ce programme à ce niveau : la comparaison apparaîtra dès la prochaine.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+// MARK: - Football – Match Simulator 60
+
+/// Comparaison des trois blocs : distance réelle, FC moyenne et maximale, temps par zone,
+/// récupération 30/60 s après les efforts, fatigue musculaire et difficulté respiratoire (0–10).
+struct BlocksCard: View {
+    @Environment(AppModel.self) private var model
+    let record: SessionRecord
+    let blocks: [BlockStat]
+    @Query private var sameName: [SessionEntity]
+
+    init(record: SessionRecord, blocks: [BlockStat]) {
+        self.record = record
+        self.blocks = blocks
+        let title = record.title
+        _sameName = Query(filter: #Predicate<SessionEntity> { $0.title == title }, sort: \SessionEntity.startDate)
+    }
+
+    private var history: [BlockHistoryEntry] {
+        BlockAnalysis.history(for: record, in: sameName.compactMap(\.record))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Les trois blocs").font(.headline)
+            ForEach(blocks) { b in blockView(b) }
+            if let t = BlockAnalysis.reading(blocks) {
+                Label(t, systemImage: "chart.bar.xaxis").font(.caption)
+            }
+            comparison
+            Text("Récupération : baisse de FC 30 s et 60 s après la fin de chaque effort, seulement si l'effort suivant ne commence pas avant. Fatigue musculaire et difficulté respiratoire : votre ressenti, de 0 (aucune) à 10 (maximale).")
+                .font(.caption2).foregroundStyle(.secondary)
+        }
+        .padding()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func blockView(_ b: BlockStat) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(b.name).font(.subheadline.bold()).lineLimit(1)
+                Spacer()
+                Text(Format.duration(b.duration)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+            }
+            Text(metrics(b)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+            if let z = b.zoneSeconds { ZoneStrip(seconds: z) }
+            FeedbackRow(title: "Fatigue musculaire", value: b.feedback?.muscleFatigue) { v in
+                model.updateBlockFeedback(b.name, for: record.id) { $0.muscleFatigue = v }
+            }
+            FeedbackRow(title: "Difficulté respiratoire", value: b.feedback?.breathing) { v in
+                model.updateBlockFeedback(b.name, for: record.id) { $0.breathing = v }
+            }
+        }
+        .padding(10)
+        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func metrics(_ b: BlockStat) -> String {
+        var parts = [b.meters.map { "\(Int($0.rounded())) m" } ?? "— m",
+                     "prévu \(Int(b.plannedMeters.rounded())) m",
+                     "FC \(b.avgHR.map(String.init) ?? "—") moy · \(b.maxHR.map(String.init) ?? "—") max"]
+        parts.append("récup. −30 s " + (b.meanDrop30.map { String(format: "%.0f", $0) } ?? "—")
+                     + " · −60 s " + (b.meanDrop60.map { String(format: "%.0f", $0) } ?? "—"))
+        return parts.joined(separator: " · ")
+    }
+
+    @ViewBuilder private var comparison: some View {
+        let h = history
+        if h.count >= 2 {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Séances précédentes (même séquence)").font(.subheadline.bold())
+                ForEach(h) { e in
+                    HStack(spacing: 8) {
+                        Text(e.date.formatted(.dateTime.day().month(.abbreviated))).frame(width: 56, alignment: .leading)
+                        ForEach(e.blocks) { b in
+                            Text("B\(b.number) \(b.avgHR.map(String.init) ?? "—") bpm · \(b.meters.map { "\(Int($0.rounded()))" } ?? "—") m")
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                    .font(.caption2.monospacedDigit())
+                    .fontWeight(e.isCurrent ? .bold : .regular)
+                    .foregroundStyle(e.isCurrent ? Color.primary : Color.secondary)
+                }
+            }
+        } else {
+            Text("Première séance de cette séquence : la comparaison des blocs apparaîtra dès la prochaine.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// Temps par zone d'un bloc, en barre empilée (Z1…Z5).
+private struct ZoneStrip: View {
+    let seconds: [Double]
+
+    var body: some View {
+        let total = max(seconds.dropFirst().reduce(0, +) + seconds[0], 1)
+        VStack(alignment: .leading, spacing: 2) {
+            GeometryReader { geo in
+                HStack(spacing: 1) {
+                    ForEach(0..<6, id: \.self) { z in
+                        if seconds[z] > 0 {
+                            Rectangle().fill(z == 0 ? Color.gray.opacity(0.4) : Theme.zoneColor(z))
+                                .frame(width: geo.size.width * seconds[z] / total)
+                        }
+                    }
+                }
+            }
+            .frame(height: 8)
+            .clipShape(RoundedRectangle(cornerRadius: 3))
+            Text((1...5).compactMap { z in seconds[z] >= 1 ? "Z\(z) \(Format.duration(seconds[z]))" : nil }.joined(separator: " · "))
+                .font(.caption2).monospacedDigit().foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Note de 0 à 10 (non renseignée par défaut).
+private struct FeedbackRow: View {
+    let title: String
+    let value: Int?
+    let onChange: (Int?) -> Void
+    @State private var current: Int?
+
+    init(title: String, value: Int?, onChange: @escaping (Int?) -> Void) {
+        self.title = title
+        self.value = value
+        self.onChange = onChange
+        _current = State(initialValue: value)
+    }
+
+    var body: some View {
+        HStack {
+            Text(title).font(.caption)
+            Spacer()
+            Picker(title, selection: $current) {
+                Text("—").tag(Int?.none)
+                ForEach(0...10, id: \.self) { v in Text("\(v)/10").tag(Optional(v)) }
+            }
+            .pickerStyle(.menu)
+            .onChange(of: current) { _, v in onChange(v) }
+        }
+    }
+}
+
+/// Récupération cardiaque pendant chaque période Gardien (marche à 4 km/h après une action rapide),
+/// et comparaison avec les séances de la même séquence.
+struct GoalkeeperCard: View {
+    let record: SessionRecord
+    let summary: GoalkeeperSummary
+    @Query private var sameName: [SessionEntity]
+
+    init(record: SessionRecord, summary: GoalkeeperSummary) {
+        self.record = record
+        self.summary = summary
+        let title = record.title
+        _sameName = Query(filter: #Predicate<SessionEntity> { $0.title == title }, sort: \SessionEntity.startDate)
+    }
+
+    private var history: [GoalkeeperHistoryEntry] {
+        GoalkeeperAnalysis.history(for: record, in: sameName.compactMap(\.record))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Récupération pendant les périodes Gardien").font(.headline)
+            ForEach(summary.periods) { p in row(p) }
+            if summary.periods.contains(where: { $0.drop60 != nil }) {
+                chart.frame(height: 120)
+            }
+            if let e = summary.evolution { Label(e, systemImage: "arrow.down.heart").font(.caption) }
+            comparison
+            Text("Baisse de FC depuis le début de la période (fin de l'action rapide), en marchant à 4 km/h : c'est une récupération active, pas au repos. Elle reflète la récupération cardiaque ; ce n'est pas une mesure directe de la fonction mitochondriale.")
+                .font(.caption2).foregroundStyle(.secondary)
+        }
+        .padding()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func row(_ p: GoalkeeperPeriodStat) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                RoundedRectangle(cornerRadius: 2).fill(Theme.phaseColor(.recovery)).frame(width: 4, height: 14)
+                Text("\(p.number). \(p.name)").font(.subheadline.bold())
+                if !p.completed { Text("incomplète").font(.caption2.bold()).foregroundStyle(Theme.warning) }
+                Spacer()
+                Text(Format.duration(p.duration)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+            }
+            Text(line(p)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func line(_ p: GoalkeeperPeriodStat) -> String {
+        func d(_ v: Int?) -> String { v.map { "−\($0)" } ?? "—" }
+        var parts = ["début \(p.hrAtStart.map(String.init) ?? "—")",
+                     "30 s \(d(p.drop30))", "60 s \(d(p.drop60))"]
+        if p.plannedSeconds > 120 { parts.append("2 min \(d(p.drop120))") }
+        parts.append("fin \(p.hrAtEnd.map(String.init) ?? "—") (min \(p.minHR.map(String.init) ?? "—"))")
+        if let z = p.zone1Bound {
+            parts.append(p.secondsToZone1.map { "sous \(z) bpm après \(Int($0.rounded())) s" } ?? "jamais sous \(z) bpm")
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private var chart: some View {
+        Chart {
+            ForEach(summary.periods) { p in
+                if let v = p.drop30 {
+                    BarMark(x: .value("Période", "\(p.number) · \(p.plannedSeconds / 60) min"), y: .value("Baisse (bpm)", v))
+                        .foregroundStyle(by: .value("Mesure", "à 30 s")).position(by: .value("Mesure", "à 30 s"))
+                }
+                if let v = p.drop60 {
+                    BarMark(x: .value("Période", "\(p.number) · \(p.plannedSeconds / 60) min"), y: .value("Baisse (bpm)", v))
+                        .foregroundStyle(by: .value("Mesure", "à 60 s")).position(by: .value("Mesure", "à 60 s"))
+                }
+            }
+        }
+        .chartForegroundStyleScale(["à 30 s": Theme.speed, "à 60 s": Theme.accent])
+        .accessibilityLabel("Baisse de la fréquence cardiaque pendant chaque période Gardien")
+    }
+
+    @ViewBuilder private var comparison: some View {
+        let h = history
+        if h.count >= 2 {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Séances précédentes (même séquence)").font(.subheadline.bold())
+                if let c = GoalkeeperAnalysis.comparison(h) { Text(c).font(.caption) }
+                ForEach(h) { e in
+                    HStack {
+                        Text(e.date.formatted(.dateTime.day().month(.abbreviated))).frame(width: 56, alignment: .leading)
+                        Text("−60 s : " + e.drop60.map { $0.map { "\($0)" } ?? "—" }.joined(separator: " / "))
+                        Spacer()
+                        Text("fin : " + e.hrAtEnd.map { $0.map { "\($0)" } ?? "—" }.joined(separator: " / "))
+                    }
+                    .font(.caption2.monospacedDigit())
+                    .fontWeight(e.isCurrent ? .bold : .regular)
+                    .foregroundStyle(e.isCurrent ? Color.primary : Color.secondary)
+                }
+            }
+        } else {
+            Text("Première séance de cette séquence : la comparaison apparaîtra dès la prochaine.")
                 .font(.caption).foregroundStyle(.secondary)
         }
     }

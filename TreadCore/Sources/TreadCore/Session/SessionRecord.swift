@@ -273,6 +273,8 @@ public struct SessionRecord: Codable, Equatable, Identifiable, Sendable {
     public var programLevel: Int?
     /// Ressenti de l'effort saisi par l'utilisateur (échelle CR10 de Borg : 0 = repos, 10 = maximal).
     public var perceivedExertion: Int?
+    /// Ressenti par bloc (Football – Match Simulator 60), saisi après la séance.
+    public var blockFeedback: [BlockFeedback]?
     /// Exercice autonome de la montre (course, marche… sans tapis), importé depuis Santé :
     /// déjà enregistré par la montre, jamais réécrit ni partagé comme séance de tapis.
     public var watchStandalone: Bool?
@@ -394,5 +396,40 @@ public extension SessionRecord {
         }
         r.zoneSeconds = SessionAnalysis.zoneSeconds(r, zones: zones)
         return r
+    }
+}
+
+/// Ressenti d'un bloc, saisi après la séance (0 = aucun, 10 = maximal).
+public struct BlockFeedback: Codable, Equatable, Hashable, Sendable {
+    public var block: String
+    /// Fatigue musculaire ressentie (0–10).
+    public var muscleFatigue: Int?
+    /// Difficulté respiratoire (0–10).
+    public var breathing: Int?
+
+    public init(block: String, muscleFatigue: Int? = nil, breathing: Int? = nil) {
+        self.block = block
+        self.muscleFatigue = muscleFatigue.map { min(max($0, 0), 10) }
+        self.breathing = breathing.map { min(max($0, 0), 10) }
+    }
+}
+
+public extension SessionRecord {
+    func feedback(for block: String) -> BlockFeedback? { blockFeedback?.first { $0.block == block } }
+
+    /// Enregistre le ressenti d'un bloc (valeurs bornées à 0–10).
+    mutating func setFeedback(_ f: BlockFeedback) {
+        var list = blockFeedback ?? []
+        let clean = BlockFeedback(block: f.block, muscleFatigue: f.muscleFatigue, breathing: f.breathing)
+        if let i = list.firstIndex(where: { $0.block == f.block }) { list[i] = clean } else { list.append(clean) }
+        blockFeedback = list
+    }
+
+    /// Reprend les saisies de l'utilisateur (ressenti global et par bloc) d'une version déjà
+    /// enregistrée de la séance, pour ne pas les écraser lors d'une mise à jour automatique.
+    mutating func keepUserInput(from stored: SessionRecord?) {
+        guard let s = stored else { return }
+        perceivedExertion = s.perceivedExertion ?? perceivedExertion
+        blockFeedback = s.blockFeedback ?? blockFeedback
     }
 }

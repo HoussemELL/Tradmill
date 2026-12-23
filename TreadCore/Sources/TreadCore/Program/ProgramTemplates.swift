@@ -17,6 +17,7 @@ public enum ProgramTemplateID {
     public static let footballEndurance3 = "foulee.football-endurance-3"
     public static let footballEnergyRecovery = "foulee.football-energy-recovery"
     public static let footballRSA = "foulee.football-rsa"
+    public static let footballMatchSimulator60 = "foulee.football-match-simulator-60"
 
     /// Programmes prédéfinis retirés du catalogue en révision 10 : retirés des installations
     /// existantes (l'historique garde sa copie de chaque programme), jamais réinstallés.
@@ -47,7 +48,9 @@ public extension WorkoutProgram {
     ///     vitesse d'effort réglable) et Football – RSA (dehors, sans tapis). Les autres programmes
     ///     prédéfinis et les programmes personnels nommés dans `retiredProgramNames` sont retirés ;
     ///     les programmes personnels restants (ex. « 12 min rapide ») sont conservés.
-    static let templatesRevision = 10
+    /// 11 : ajout de Football – Match Simulator 60 (foot à 5, périodes « Gardien ») ; aucun autre
+    ///     programme ne change.
+    static let templatesRevision = 11
 
     /// Programmes personnels (sans `templateID`) retirés en révision 10, par nom exact.
     static let retiredProgramNames: Set<String> = [
@@ -90,7 +93,7 @@ public extension WorkoutProgram {
 
     /// Catalogue (ordre d'affichage) : endurance, puis préparation football.
     static var templates: [WorkoutProgram] {
-        [zone2Auto, cardioBaseline, footballEnergyRecovery, footballRSA]
+        [zone2Auto, cardioBaseline, footballEnergyRecovery, footballRSA, footballMatchSimulator60]
     }
 
     /// Anciens programmes prédéfinis, retirés du catalogue (révision 10) : définitions gardées pour
@@ -264,6 +267,70 @@ public extension WorkoutProgram {
             et vibrations à chaque changement. Aucune commande n'est envoyée au tapis ; FC de l'Apple Watch.
             """, items: items, templateID: ProgramTemplateID.footballRSA, locked: true, protocolVersion: 1,
             treadmillFree: true)
+    }
+
+    // MARK: - Football – Match Simulator 60 (foot à 5, permutations au poste de gardien)
+
+    /// Noms des trois blocs comparés dans le bilan.
+    public static let matchSimulatorBlocks = ["Bloc 1 – Mise en rythme", "Bloc 2 – Haute intensité",
+                                              "Bloc 3 – Résistance à la fatigue"]
+
+    /// Séquence de base (analyse de sept matchs de foot à 5, RUN100 : 60 min, 6 000 m, 14 km/h au plus),
+    /// adaptée aux permutations au poste de gardien : trois périodes « Gardien » à 4 km/h de 4, 2 et
+    /// 6 min (débuts à 15:00, 27:00 et 44:00, écarts irréguliers) remplacent des marches à 4 km/h, et
+    /// chacune est précédée et suivie d'efforts rapides. Chaque bloc garde exactement les durées et
+    /// vitesses de la base, réordonnées : même durée (15 min) et même distance théorique par bloc
+    /// (1 467, 1 633 et 1 600 m), 6 000 m au total. Séquence figée : identique à chaque séance.
+    static var footballMatchSimulator60: WorkoutProgram {
+        func ph(_ name: String, _ kind: PhaseKind, _ s: Int, _ v: Double) -> ProgramPhase {
+            .init(name: name, kind: kind, durationSeconds: s, speedKmh: v, inclinePercent: flat)
+        }
+        let b = matchSimulatorBlocks
+        return WorkoutProgram(name: "Football – Match Simulator 60", notes: """
+            Simulation d'un match de foot à 5 sur tapis, construite à partir de sept matchs réels : 60 min, \
+            6 000 m théoriques, 14 km/h au plus. Trois blocs (mise en rythme, haute intensité, résistance à la \
+            fatigue) et trois périodes « Gardien » de 4, 2 et 6 min à 4 km/h, comme les permutations après un \
+            but encaissé, chacune encadrée d'efforts rapides. Transitions progressives conservées ; la vitesse \
+            n'est jamais augmentée pour rattraper la distance ; vous pouvez réduire l'intensité à la main. \
+            Séquence identique à chaque séance : le bilan compare les blocs et la récupération pendant les \
+            périodes Gardien.
+            """, items: [
+                .phase(ph("Échauffement · marche", .warmup, 240, 4)),
+                .phase(ph("Échauffement · trot", .warmup, 180, 6)),
+                .phase(ph("Échauffement · course", .warmup, 180, 8)),
+                .block(.init(name: b[0], repeatCount: 1, phases: [
+                    ph("Marche", .recovery, 180, 4),
+                    ph("Course", .steady, 60, 8),
+                    ph("Action rapide · sprint", .work, 60, 14),
+                    ph("Gardien · 4 min", .recovery, 240, 4),
+                    ph("Relance · accélération", .work, 60, 12),
+                    ph("Relance · course", .steady, 60, 8),
+                    ph("Récupération", .recovery, 120, 5),
+                    ph("Marche", .recovery, 120, 4),
+                ])),
+                .block(.init(name: b[1], repeatCount: 1, phases: [
+                    ph("Trot", .steady, 60, 6),
+                    ph("Action rapide · sprint", .work, 60, 13),
+                    ph("Gardien · 2 min", .recovery, 120, 4),
+                    ph("Relance · sprint", .work, 60, 14),
+                    ph("Récupération", .recovery, 60, 5),
+                    ph("Trot", .steady, 60, 6),
+                    ph("Sprint", .work, 60, 14),
+                    ph("Récupération", .recovery, 120, 5),
+                    ph("Trot", .steady, 60, 6),
+                    ph("Marche", .recovery, 240, 4),
+                ])),
+                .block(.init(name: b[2], repeatCount: 1, phases: [
+                    ph("Marche", .recovery, 60, 4),
+                    ph("Course", .steady, 120, 7),
+                    ph("Action rapide · sprint", .work, 60, 14),
+                    ph("Gardien · 6 min", .recovery, 360, 4),
+                    ph("Relance · sprint", .work, 60, 14),
+                    ph("Course", .steady, 120, 7),
+                    ph("Récupération", .recovery, 120, 6),
+                ])),
+                .phase(ph("Retour au calme", .cooldown, 300, 4)),
+            ], templateID: ProgramTemplateID.footballMatchSimulator60, locked: true, protocolVersion: 1)
     }
 
     // MARK: - Football Endurance (3 niveaux, retiré en révision 10)

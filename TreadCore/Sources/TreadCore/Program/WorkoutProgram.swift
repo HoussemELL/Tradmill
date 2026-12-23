@@ -53,6 +53,14 @@ public struct ProgramPhase: Codable, Identifiable, Equatable, Hashable, Sendable
     public var isOpenEnded: Bool { openEnded ?? false }
 
     public var isRamp: Bool { endSpeedKmh.map { abs($0 - speedKmh) > 0.001 } ?? false }
+
+    /// Période « Gardien » d'une simulation de match (marche lente, récupération analysée à part).
+    public var isGoalkeeper: Bool { Self.isGoalkeeperName(name) }
+
+    public static func isGoalkeeperName(_ name: String) -> Bool {
+        name.trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("gardien")
+    }
+
     public var isAuto: Bool { autoSpeed != nil }
 
     /// Vitesse prévue après `elapsed` secondes dans la phase (rampe incluse), avant arrondi
@@ -298,7 +306,8 @@ public struct ScheduledPhase: Equatable, Sendable, Identifiable {
     public var end: Int { start + phase.durationSeconds }
 
     public var displayName: String {
-        if let r = repetition { return "\(phase.name) · \(r.iteration)/\(r.count)" }
+        // Bloc joué une seule fois (blocs nommés d'un programme) : pas de « · 1/1 ».
+        if let r = repetition, r.count > 1 { return "\(phase.name) · \(r.iteration)/\(r.count)" }
         return phase.name
     }
 }
@@ -393,6 +402,9 @@ public extension WorkoutProgram {
         out.advanced = (lvl.advanced ?? false) ? true : advanced
         return out
     }
+
+    /// Programme avec des périodes « Gardien » (Football – Match Simulator 60).
+    var hasGoalkeeperPeriods: Bool { schedule.contains { $0.phase.isGoalkeeper } }
 
     /// « Niveau 2 · 5 répétitions »
     var levelLabel: String? {
