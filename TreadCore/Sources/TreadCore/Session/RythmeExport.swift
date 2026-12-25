@@ -150,6 +150,8 @@ public struct RythmeSessionExport: Codable, Equatable, Sendable {
     public var blockFeedback: [BlockFeedback]?
     /// Plafonds d'intensité posés puis levés (baisse durable des efforts) ; nil si aucun.
     public var intensityCaps: [IntensityCapChange]?
+    /// Retour au calme prolongé : temps actif ajouté après la fin du programme (s) ; nil sinon.
+    public var cooldownExtensionSeconds: Double?
     /// Bornes de zones (6 valeurs, comme `zones.bounds`) visées par le pilote FC pendant la
     /// séance ; `zones.bounds` suit les réglages actuels. nil sans phase pilotée.
     public var pilotZoneBounds: [Int]?
@@ -219,6 +221,7 @@ public struct RythmeSessionExport: Codable, Equatable, Sendable {
         perceivedExertion = r.perceivedExertion
         blockFeedback = r.blockFeedback
         intensityCaps = r.intensityCaps
+        cooldownExtensionSeconds = r.cooldownExtensionSeconds
         pilotZoneBounds = r.effectivePilotZoneBounds
         distanceMeters = r.distanceMeters
         steps = r.steps

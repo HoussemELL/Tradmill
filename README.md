@@ -157,12 +157,12 @@ distance, temps actif et restant, phase actuelle et suivante.
 
 **Programmes prédéfinis** : **Zone 2 Auto** (vitesse réglée par la FC pour rester en
 zone 2), **Cardio Baseline** (verrouillé, pour comparer la FC à effort identique),
-**Football – Energy Recovery** (tapis : 4, 5 ou 6 efforts de 2 min selon le niveau, vitesse
+**Football – Energy Recovery** (tapis : 4, 5 ou 6 efforts selon le niveau, durées des niveaux 2 et 3 ajustées aux transitions, vitesse
 d'effort réglable avant le départ, bornée au tapis) et **Football – RSA** (dehors, sans tapis :
 chronomètre guidé, accélérations validées sur l'iPhone ou la montre, signaux vocaux et vibrations)
-et **Football – Match Simulator 50** (foot à 5 sur tapis : 50 min, 6 000 m, 10 min à 12–14 km/h, trois blocs
-et trois périodes « Gardien » ; réduction durable de l'intensité ; bilan par bloc et récupération pendant
-les périodes Gardien).
+et **Football – Match Simulator 48** (foot à 5 sur tapis : 48 min, 6 000 m, efforts de 75 s tenant compte des
+transitions du tapis, trois blocs et trois périodes « Gardien » de 2 min ; réduction durable de l'intensité,
+retour au calme prolongeable ; bilan par bloc, périodes Gardien et temps à la vitesse cible).
 Vos programmes personnels sont conservés. Export des séances pour Rythme :
 [docs/RYTHME.md](docs/RYTHME.md).
 Détails, règles du pilotage et sécurité : [docs/PROGRAMMES.md](docs/PROGRAMMES.md).

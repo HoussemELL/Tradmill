@@ -595,6 +595,13 @@ final class WorkoutManager {
 
     func requestAutopilot() { sendControl(.resumeAutopilot) }
 
+    /// Prolonge le retour au calme final (le tapis continue jusqu'à l'arrêt).
+    func requestExtendCooldown() {
+        guard isPhoneLinked(), live?.canExtendCooldown == true else { return }
+        sendControl(.extendCooldown)
+        WKInterfaceDevice.current().play(.click)
+    }
+
     /// Lève le plafond des efforts posé par une baisse durable (simulation de match).
     func requestRestoreIntensity() {
         guard isPhoneLinked(), live?.intensityCapKmh != nil else { return }

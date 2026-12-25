@@ -43,6 +43,9 @@ struct SessionSnapshot: Equatable {
     var protocolModified = false
     /// Efforts plafonnés après une baisse durable (simulation de match) ; nil = intensité prévue.
     var intensityCap: Double?
+    /// Retour au calme final prolongeable ; déjà prolongé.
+    var canExtendCooldown = false
+    var cooldownExtended = false
 }
 
 /// Orchestration d'une séance : relie TreadCore.WorkoutSession aux services de l'app
@@ -136,6 +139,8 @@ final class SessionService {
         n.lockedProtocol = s.program?.isLocked ?? false
         n.protocolModified = (s.record.manualChanges ?? 0) + (s.record.skippedPhases ?? 0) > 0
         n.intensityCap = s.intensityCapKmh
+        n.canExtendCooldown = s.canExtendCooldown
+        n.cooldownExtended = s.cooldownExtended
         if n != snapshot { snapshot = n }
     }
 }

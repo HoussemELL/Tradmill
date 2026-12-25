@@ -10,12 +10,14 @@ final class FootballProgramTests: XCTestCase {
     func testEnergyRecoveryLevelsAndDurations() throws {
         let p = WorkoutProgram.footballEnergyRecovery
         XCTAssertEqual(p.templateID, ProgramTemplateID.footballEnergyRecovery)
-        let durations = [1, 2, 3].map { p.configured(level: $0).totalDurationSeconds / 60 }
-        XCTAssertEqual(durations, [27, 30, 33])
+        // Niveau 1 inchangé (27 min) ; niveaux 2 et 3 ajustés aux transitions : 29 min 30 et 33 min.
+        XCTAssertEqual([1, 2, 3].map { p.configured(level: $0).totalDurationSeconds }, [1620, 1770, 1980])
         XCTAssertEqual([1, 2, 3].map { p.configured(level: $0).plannedRepetitions }, [4, 5, 6])
         let l2 = p.configured(level: 2)
         XCTAssertEqual(l2.schedule.map(\.phase.speedKmh), [5, 7, 9] + (0..<5).flatMap { _ in [14.0, 5.0] } + [4])
-        XCTAssertEqual(l2.schedule.map(\.phase.durationSeconds).prefix(5), [180, 180, 240, 120, 60])
+        XCTAssertEqual(l2.schedule.map(\.phase.durationSeconds), [180, 180, 240] + (0..<5).flatMap { _ in [135, 75] } + [120])
+        XCTAssertEqual(p.configured(level: 3).schedule.map(\.phase.durationSeconds), [180, 180, 240] + (0..<6).flatMap { _ in [135, 75] } + [120])
+        XCTAssertTrue(l2.canExtendCooldown && p.configured(level: 3).canExtendCooldown, "retour au calme de 2 min prolongeable")
         XCTAssertEqual(l2.id, p.id, "même programme, mêmes identifiants")
         XCTAssertEqual(l2.level, 2)
         XCTAssertFalse(l2.isAdvanced)
@@ -42,7 +44,7 @@ final class FootballProgramTests: XCTestCase {
     func testWatchSummaryShowsChosenLevel() {
         let s = WatchProgramSummary(WorkoutProgram.footballEnergyRecovery.configured(level: 2, effortSpeedKmh: 13))
         XCTAssertEqual(s.variantLabel, "Niveau 2 · 5 répétitions · effort 13.0 km/h")
-        XCTAssertEqual(s.totalSeconds, 30 * 60)
+        XCTAssertEqual(s.totalSeconds, 1770)
         XCTAssertNil(s.treadmillFree)
     }
 

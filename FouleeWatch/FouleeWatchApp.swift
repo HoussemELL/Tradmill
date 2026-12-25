@@ -503,6 +503,13 @@ struct SpeedPage: View {
             .disabled(!active)
             if !linked {
                 Text("iPhone non relié").font(.caption2).foregroundStyle(.orange)
+            } else if l?.canExtendCooldown == true {
+                Button { manager.requestExtendCooldown() } label: {
+                    Text("Prolonger le retour au calme").font(.system(size: 11)).frame(maxWidth: .infinity)
+                }
+                .tint(WatchStyle.speed)
+            } else if l?.cooldownExtended == true {
+                Text("Retour au calme prolongé : arrêtez quand vous voulez").font(.system(size: 10)).foregroundStyle(.secondary)
             } else if let cap = l?.intensityCapKmh {
                 Button { manager.requestRestoreIntensity() } label: {
                     Text(String(format: "Efforts ≤ %.1f · Rétablir", cap)).font(.system(size: 11)).frame(maxWidth: .infinity)

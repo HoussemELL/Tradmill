@@ -152,18 +152,22 @@ struct PrepareSessionView: View {
     private func matchText(_ p: WorkoutProgram) -> String {
         let naive = ProgramDistance.naiveMeters(p)
         let key = p.protocolSignature
-        let estimate = Self.distanceCache[key] ?? ProgramDistance.estimatedMeters(p)
-        Self.distanceCache[key] = estimate
+        let full = Self.estimateCache[key] ?? ProgramDistance.estimate(p)
+        Self.estimateCache[key] = full
+        let estimate = full.meters
+        let top = p.maxSpeedKmh
+        let atTop = full.secondsAtTarget[top].map { " Temps prévu à \(Format.speed(top)) km/h : ≈ \(Int($0.rounded())) s sur \(full.plannedSeconds[top] ?? 0) s programmées (le chrono de chaque effort démarre pendant l'accélération)." } ?? ""
         let gk = p.schedule.filter { $0.phase.isGoalkeeper }.map { "\($0.phase.durationSeconds / 60)" }.joined(separator: ", ")
-        return "Distance théorique \(Int(naive.rounded())) m ; prévue avec les transitions progressives ≈ \(Int(estimate.rounded())) m. "
+        return "Distance théorique \(Int(naive.rounded())) m ; prévue avec les transitions progressives ≈ \(Int(estimate.rounded())) m." + atTop + " "
             + "Périodes Gardien de \(gk) min à 4 km/h. La vitesse n'est jamais augmentée pour rattraper la distance ; "
             + (p.keepsReducedIntensity
                ? "si vous la réduisez pendant un effort (bouton −), les efforts suivants restent plafonnés jusqu'à « Rétablir ». "
                : "vous pouvez la réduire à tout moment (bouton −), jusqu'à la phase suivante. ")
+            + (p.canExtendCooldown ? "Retour au calme prolongeable (bouton « Prolonger » pendant le retour au calme). " : "")
             + "Séquence identique à chaque séance."
     }
 
-    private static var distanceCache: [String: Double] = [:]
+    private static var estimateCache: [String: ProgramDistance.Estimate] = [:]
 
     private func selectedDetail(_ p: WorkoutProgram) -> some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -439,8 +443,13 @@ struct VariantPicker: View {
                 }
                 .pickerStyle(.segmented)
                 if let l = v.level(level) {
-                    let minutes = Int((Double(base.configured(level: l.level).totalDurationSeconds) / 60).rounded())
-                    Text("\(l.repeatCount) répétitions · \(minutes) min" + ((l.advanced ?? false) ? " · avancé, confirmation demandée" : ""))
+                    let total = base.configured(level: l.level).totalDurationSeconds
+                    let duration = total % 60 == 0 ? "\(total / 60) min" : "\(total / 60) min \(total % 60) s"
+                    let timing = l.workSeconds.map { w in
+                        " · efforts \(w) s, récupérations \(l.recoverySeconds ?? 0) s (transitions comprises)"
+                            + (l.cooldownSeconds != nil ? ", retour au calme prolongeable" : "")
+                    } ?? ""
+                    Text("\(l.repeatCount) répétitions · \(duration)" + timing + ((l.advanced ?? false) ? " · avancé, confirmation demandée" : ""))
                         .font(.caption).foregroundStyle((l.advanced ?? false) ? Theme.warning : .secondary)
                 }
                 if let r = v.workSpeed, let range = speedRange, let s = speed {

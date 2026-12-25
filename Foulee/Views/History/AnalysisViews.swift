@@ -162,6 +162,11 @@ struct SessionInsightsView: View {
                 if !blocks.isEmpty { BlocksCard(record: record, blocks: blocks) }
                 if let gk = GoalkeeperAnalysis.summary(record) { GoalkeeperCard(record: record, summary: gk) }
             }
+            // Programmes football sur tapis : durée programmée, transition et temps à la vitesse cible.
+            if TransitionsCard.applies(to: record) {
+                let efforts = TransitionAnalysis.efforts(record)
+                if !efforts.isEmpty { TransitionsCard(efforts: efforts) }
+            }
             let stats = SessionAnalysis.phaseStats(record)
             if !isMatch && !stats.isEmpty && record.program?.isTreadmillFree != true { IntervalStatsCard(stats: stats) }
             if let rec = SessionAnalysis.postStopRecovery(record) { RecoveryCard(recovery: rec) }
@@ -837,5 +842,75 @@ struct GoalkeeperCard: View {
             Text("Première séance de cette séquence : la comparaison apparaîtra dès la prochaine.")
                 .font(.caption).foregroundStyle(.secondary)
         }
+    }
+}
+
+// MARK: - Transitions et temps à la vitesse cible
+
+/// Pour chaque effort et la récupération qui suit : durée programmée, transition jusqu'à la vitesse
+/// cible et temps passé à cette vitesse, d'après la vitesse annoncée par le tapis.
+struct TransitionsCard: View {
+    let efforts: [EffortTiming]
+
+    static func applies(to r: SessionRecord) -> Bool {
+        guard let p = r.program, !p.isTreadmillFree else { return false }
+        return [ProgramTemplateID.footballEnergyRecovery, ProgramTemplateID.footballMatchSimulator48,
+                ProgramTemplateID.footballMatchSimulator50, ProgramTemplateID.footballMatchSimulator60].contains(p.templateID ?? "")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Transitions et temps à la vitesse cible").font(.headline)
+            Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 6) {
+                GridRow {
+                    Text("")
+                    Text("Prog.").gridColumnAlignment(.trailing)
+                    Text("Transition").gridColumnAlignment(.trailing)
+                    Text("À la cible").gridColumnAlignment(.trailing)
+                }
+                .font(.caption2.bold()).foregroundStyle(.secondary)
+                ForEach(efforts, id: \.number) { e in
+                    row("Effort \(e.number) · \(Format.speed(e.effort.targetKmh))", e.effort, secondary: false)
+                    if let r = e.recovery {
+                        row("  Récup. · \(Format.speed(r.targetKmh))", r, secondary: true)
+                    }
+                }
+            }
+            .font(.caption.monospacedDigit())
+            summary
+            Text("Le chrono d'une phase démarre à sa frontière, avant que la vitesse cible soit atteinte : la transition (paliers progressifs) fait partie de la durée programmée. « À la cible » utilise la vitesse annoncée par le tapis ; ce n'est pas une mesure indépendante de la vitesse réelle de la bande.")
+                .font(.caption2).foregroundStyle(.secondary)
+        }
+        .padding()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func row(_ title: String, _ t: PhaseTiming, secondary: Bool) -> some View {
+        let color: Color = secondary ? .secondary : .primary
+        return GridRow {
+            Text(title).lineLimit(1).foregroundStyle(color)
+            Text(t.plannedSeconds.map { "\($0) s" } ?? "—").foregroundStyle(color)
+            Text(t.transitionSeconds.map { "\(Int($0.rounded())) s" } ?? "non atteinte").foregroundStyle(color)
+            Text("\(Int(t.atTargetSeconds.rounded())) s").foregroundStyle(color)
+        }
+    }
+
+    @ViewBuilder private var summary: some View {
+        let work = efforts.map(\.effort)
+        let planned = work.compactMap(\.plannedSeconds).reduce(0, +)
+        let at = work.map(\.atTargetSeconds).reduce(0, +)
+        let trans = work.compactMap(\.transitionSeconds)
+        let recs = efforts.compactMap(\.recovery)
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Efforts : \(Int(at.rounded())) s à la vitesse cible sur \(planned) s programmées"
+                 + (trans.isEmpty ? "" : String(format: " · transition moyenne %.0f s", trans.reduce(0, +) / Double(trans.count))))
+            if !recs.isEmpty {
+                let rp = recs.compactMap(\.plannedSeconds).reduce(0, +)
+                let ra = recs.map(\.atTargetSeconds).reduce(0, +)
+                Text("Récupérations : \(Int(ra.rounded())) s à la vitesse cible sur \(rp) s programmées")
+            }
+        }
+        .font(.caption)
     }
 }

@@ -14,14 +14,14 @@ final class ProgramLibraryTests: XCTestCase {
     func testLibraryWithExactSegmentsAndMinimumIncline() {
         let t = WorkoutProgram.templates
         XCTAssertEqual(t.map(\.name), ["Zone 2 Auto", "Cardio Baseline", "Football – Energy Recovery", "Football – RSA",
-                                       "Football – Match Simulator 50"])
-        XCTAssertEqual(t.map { $0.totalDurationSeconds / 60 }, [35, 30, 27, 25, 50])
+                                       "Football – Match Simulator 48"])
+        XCTAssertEqual(t.map { $0.totalDurationSeconds / 60 }, [35, 30, 27, 25, 48])
         XCTAssertEqual(Set(t.compactMap(\.templateID)).count, t.count, "aucun doublon")
         for p in t {
             // Programme tel que lancé : vitesse d'effort ramenée au maximum du tapis (12 km/h ici).
-            // Match Simulator 50 : conçu pour le RUN100 (sprints à 14 km/h), refusé sur un tapis à 12.
+            // Match Simulator 48 : conçu pour le RUN100 (sprints à 14 km/h), refusé sur un tapis à 12.
             let launch = p.configured(treadmillMaxKmh: caps.speed.maxKmh)
-            if p.templateID == ProgramTemplateID.footballMatchSimulator50 {
+            if p.templateID == ProgramTemplateID.footballMatchSimulator48 {
                 XCTAssertFalse(ProgramValidator.validate(launch, against: caps).isEmpty)
             } else {
                 XCTAssertTrue(ProgramValidator.validate(launch, against: caps).isEmpty,
@@ -37,10 +37,11 @@ final class ProgramLibraryTests: XCTestCase {
         XCTAssertEqual(Set(t.map(\.protocolSignature)).count, t.count)
         // Anciens programmes prédéfinis : définitions gardées (historique), valides, hors catalogue.
         for p in WorkoutProgram.retiredTemplates {
-            // Match Simulator 60 (retiré en révision 12) : sprints à 14 km/h, valide sur le RUN100 seulement.
-            let sixty = p.templateID == ProgramTemplateID.footballMatchSimulator60
-            XCTAssertTrue(ProgramValidator.validate(p, against: sixty ? TreadmillProfile.domyosRun100.fallbackCapabilities : caps).isEmpty, p.name)
-            XCTAssertTrue((ProgramTemplateID.retiredInRevision10.union(ProgramTemplateID.retiredInRevision12)).contains(p.templateID ?? ""), p.name)
+            // Match Simulator 60 et 50 (retirés en révisions 12 et 13) : sprints à 14 km/h, valides sur le RUN100 seulement.
+            let match = p.hasGoalkeeperPeriods
+            XCTAssertTrue(ProgramValidator.validate(p, against: match ? TreadmillProfile.domyosRun100.fallbackCapabilities : caps).isEmpty, p.name)
+            XCTAssertTrue(ProgramTemplateID.retiredInRevision10.union(ProgramTemplateID.retiredInRevision12)
+                .union(ProgramTemplateID.retiredInRevision13).contains(p.templateID ?? ""), p.name)
             XCTAssertFalse(t.contains { $0.templateID == p.templateID }, p.name)
         }
 
@@ -238,9 +239,9 @@ final class ProgramLibraryTests: XCTestCase {
         for p in [quick, other, copy, z2, baseline] {
             XCTAssertFalse(removed.contains(p.id), "\(p.name) conservé")
         }
-        XCTAssertEqual(Set(plan.addedNames), ["Football – Energy Recovery", "Football – RSA", "Football – Match Simulator 50"])
+        XCTAssertEqual(Set(plan.addedNames), ["Football – Energy Recovery", "Football – RSA", "Football – Match Simulator 48"])
         XCTAssertTrue(plan.updatedNames.isEmpty, "Zone 2 Auto et Cardio Baseline inchangés")
-        XCTAssertEqual(plan.revision, 12)
+        XCTAssertEqual(plan.revision, 13)
         // Après application : catalogue = 4 prédéfinis + programmes personnels gardés ; rien ne revient.
         let after = installed.filter { !removed.contains($0.id) } + plan.upserts
         XCTAssertEqual(Set(after.compactMap(\.templateID)), Set(WorkoutProgram.templates.compactMap(\.templateID)))

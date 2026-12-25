@@ -70,6 +70,8 @@ public enum WatchRemoteCommand: String, Codable, Sendable {
     case completePhase
     /// Lève le plafond d'intensité posé par une baisse durable (simulations de match).
     case restoreIntensity
+    /// Prolonge le retour au calme final (le tapis continue jusqu'à l'arrêt).
+    case extendCooldown
 }
 
 /// État de la séance envoyé à la Watch. La Watch affiche sa propre FC (capteur local) et calcule
@@ -131,6 +133,9 @@ public struct WatchLiveStatus: Codable, Equatable, Sendable {
     public var nextOpenPhase: Bool?
     /// Efforts plafonnés à cette vitesse après une baisse durable (nil : intensité prévue).
     public var intensityCapKmh: Double?
+    /// Retour au calme en cours, prolongeable ; déjà prolongé.
+    public var canExtendCooldown: Bool?
+    public var cooldownExtended: Bool?
 
     public init(state: State, stateLabel: String, programName: String?, activeSeconds: Double, speedKmh: Double?,
                 inclinePercent: Double?, targetSpeedKmh: Double, targetInclinePercent: Double, phaseName: String?,
@@ -244,6 +249,14 @@ public extension WatchLiveStatus {
             watchHeartRateAge: watchHeartRateAge(s, now: now))
             .withGuided(s, position: pos)
             .withIntensityCap(s.intensityCapKmh)
+            .withCooldown(canExtend: s.canExtendCooldown, extended: s.cooldownExtended)
+    }
+
+    func withCooldown(canExtend: Bool, extended: Bool) -> WatchLiveStatus {
+        var st = self
+        st.canExtendCooldown = canExtend ? true : nil
+        st.cooldownExtended = extended ? true : nil
+        return st
     }
 
     func withIntensityCap(_ cap: Double?) -> WatchLiveStatus {

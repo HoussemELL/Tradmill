@@ -78,6 +78,17 @@ struct LiveSessionView: View {
         } else if snap.overrideActive && !snap.autoActive {
             Banner(text: "Consigne manuelle jusqu'au prochain palier", color: Theme.speed, systemImage: "hand.raised.fill")
         }
+        if snap.canExtendCooldown {
+            HStack(spacing: 8) {
+                Banner(text: "Retour au calme : prolongeable au-delà de la durée prévue", color: Theme.accent, systemImage: "figure.walk")
+                Button("Prolonger") { service.session.extendCooldown() }
+                    .buttonStyle(.borderedProminent).tint(Theme.accent)
+                    .accessibilityLabel("Prolonger le retour au calme jusqu'à l'arrêt")
+            }
+        } else if snap.cooldownExtended {
+            Banner(text: "Retour au calme prolongé : le tapis continue à la même vitesse après la fin du programme. Arrêtez quand vous voulez.",
+                   color: Theme.accent, systemImage: "figure.walk")
+        }
         if snap.lockedProtocol && snap.protocolModified {
             Banner(text: "Programme modifié pendant la séance : elle ne sera pas comparée aux autres.",
                    color: Theme.warning, systemImage: "lock.open.fill")

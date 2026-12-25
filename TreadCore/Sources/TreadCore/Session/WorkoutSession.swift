@@ -100,6 +100,17 @@ public final class WorkoutSession {
     /// Plafond durable des efforts (programmes `keepsReducedIntensity`) : posé par une baisse de
     /// vitesse pendant un effort, levé seulement par l'utilisateur. nil = intensité prévue.
     public private(set) var intensityCapKmh: Double?
+    /// Retour au calme prolongé à la demande : le tapis continue après la fin du programme.
+    public private(set) var cooldownExtended = false
+    /// Début de la prolongation (fin du programme) et temps de pause cumulé à ce moment.
+    private var extensionStart: (at: TimeInterval, paused: Double)?
+
+    /// Temps actif passé dans la prolongation du retour au calme (hors pauses).
+    private func extensionActive(at now: TimeInterval) -> Double {
+        guard let x = extensionStart else { return 0 }
+        let paused = record.pausedSeconds + (pauseStartedAt.map { now - $0 } ?? 0) - x.paused
+        return max(0, now - x.at - paused)
+    }
     public private(set) var freeRunTargets: (speed: Double, incline: Double)
     public private(set) var steps: StepTracker
     public private(set) var zoneTime = ZoneTimeAccumulator()
@@ -166,7 +177,7 @@ public final class WorkoutSession {
     // MARK: - Lecture
 
     public var sessionTime: TimeInterval { clock() - startMonotonic }
-    public var activeTime: TimeInterval { engine.activeElapsed(at: clock()) }
+    public var activeTime: TimeInterval { engine.activeElapsed(at: clock()) + extensionActive(at: clock()) }
     public var position: EnginePosition { engine.position(at: clock()) }
     public var currentPhase: ScheduledPhase? { engine.currentPhase ?? (status == .ready || status == .starting ? engine.schedule.first : nil) }
     public var nextPhase: ScheduledPhase? {
@@ -208,6 +219,24 @@ public final class WorkoutSession {
         // Intensité réduite durablement : aucun effort ne remonte seul au-dessus du plafond.
         if let cap = intensityCapKmh { return min(planned, cap) }
         return planned
+    }
+
+    /// Le retour au calme final peut être prolongé (programme qui le permet, phase en cours).
+    public var canExtendCooldown: Bool {
+        guard program?.canExtendCooldown == true, !cooldownExtended, !isTreadmillFree,
+              status == .running || isPaused, let cp = engine.currentPhase else { return false }
+        return cp.phase.kind == .cooldown && cp.index == engine.schedule.count - 1
+    }
+
+    /// Prolonge le retour au calme : à la fin du programme, le tapis reste à la vitesse du retour au
+    /// calme jusqu'à l'arrêt demandé par l'utilisateur. Aucune accélération.
+    public func extendCooldown() {
+        guard canExtendCooldown, let cp = engine.currentPhase else { return }
+        cooldownExtended = true
+        record.cooldownExtended = true
+        event(.info, String(format: "Retour au calme prolongé : le tapis restera à %.1f km/h après la fin du programme, jusqu'à l'arrêt",
+                            cp.phase.speedKmh))
+        changed()
     }
 
     /// Lève le plafond d'intensité (accord explicite de l'utilisateur) : l'effort en cours et les
@@ -682,7 +711,8 @@ public final class WorkoutSession {
 
     private func snapshotRecord() -> SessionRecord {
         var r = record
-        r.activeSeconds = engine.activeElapsed(at: clock())
+        r.activeSeconds = engine.activeElapsed(at: clock()) + extensionActive(at: clock())
+        if extensionStart != nil { r.cooldownExtensionSeconds = extensionActive(at: clock()) }
         r.distanceMeters = distanceMeters
         r.distanceSource = distanceSource
         r.steps = steps.value
@@ -737,8 +767,13 @@ public final class WorkoutSession {
             case .finished:
                 closeOpenPhaseUnvalidated()
                 event(.info, "Programme terminé")
-                // Sans tapis, rien ne continue après le programme : la séance se termine.
-                if settings.stopTreadmillAtProgramEnd || isTreadmillFree {
+                if cooldownExtended, !isTreadmillFree, let last = engine.schedule.last?.phase {
+                    // Retour au calme prolongé : même vitesse que le retour au calme, sans limite de durée.
+                    freeRunTargets = (last.speedKmh, last.inclinePercent)
+                    extensionStart = (clock(), record.pausedSeconds + (pauseStartedAt.map { clock() - $0 } ?? 0))
+                    event(.info, "Retour au calme prolongé : arrêtez la séance quand vous voulez")
+                } else if settings.stopTreadmillAtProgramEnd || isTreadmillFree {
+                    // Sans tapis, rien ne continue après le programme : la séance se termine.
                     stop()
                 }
             }
@@ -864,7 +899,7 @@ public final class WorkoutSession {
         let t = effectiveTargets
         record.samples.append(SessionSample(
             t: now - startMonotonic,
-            active: engine.activeElapsed(at: now),
+            active: engine.activeElapsed(at: now) + extensionActive(at: now),
             speed: fresh ? tel.speedKmh : nil,
             incline: fresh ? tel.inclinePercent : nil,
             targetSpeed: status == .running && !isTreadmillFree ? t.speed : nil,

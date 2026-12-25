@@ -1,11 +1,11 @@
 # Programmes prédéfinis, pilotage Zone 2 et Apple Watch
 
 Toutes les vitesses sont en km/h. Les programmes sont installés au premier lancement (et
-ajoutés à une installation existante). Ils sont tous **verrouillés** (révision 12) : chaque
+ajoutés à une installation existante). Ils sont tous **verrouillés** (révision 13) : chaque
 séance est comparée aux précédentes du même programme. Pour une variante, dupliquez-le ;
 *Programmes › + › Réinitialiser les programmes prédéfinis* remet les cinq programmes en place.
 
-## 1. La bibliothèque (révision 12)
+## 1. La bibliothèque (révision 13)
 
 Révision 10 (22/12) : **catalogue réduit à quatre programmes prédéfinis**, plus vos programmes
 personnels (dont « 12 min rapide », conservé tel quel). Sur une installation existante, au premier
@@ -22,7 +22,12 @@ lancement de la nouvelle version :
 - Zone 2 Auto et Cardio Baseline ne changent pas (mêmes identifiants, mêmes étapes, mêmes séries
   de comparaison).
 
-Révision 12 (23/12) : **Football – Match Simulator 60 remplacé par Football – Match Simulator 50**
+Révision 13 (25/12) : **Football – Match Simulator 50 remplacé par Football – Match Simulator 48**
+(efforts de 75 s tenant compte des transitions du tapis) ; **Energy Recovery niveaux 2 et 3** ajustés
+aux transitions, niveau 1 inchangé. Cardio Baseline, Zone 2 Auto, Football – RSA et vos programmes
+(dont « 12 min rapide ») ne changent pas ; les séances passées gardent leur copie du programme.
+
+Révision 12 (23/12) : Football – Match Simulator 60 remplacé par Football – Match Simulator 50
 (retiré des installations existantes, jamais réinstallé). Aucun autre programme ne change ; les
 séances passées gardent leur copie du programme.
 
@@ -35,8 +40,8 @@ Les révisions précédentes (7 : passage au RUN100 à plat ; 8 : plafond de Zon
 |---|---|---|---|
 | **Zone 2 Auto** ❤️ | 5 | 35 min | 5 min 4,0 → 5,5 progressif → 25 min pilotées par la FC (départ : vitesse tenue en zone 2 la dernière fois, sinon 5,8 ; limites 4–9) → 5 min 4,0 → 3,5 |
 | **Cardio Baseline** | 3 | 30 min | 5 min · 4,0 → 20 min · 6,0 → 5 min · 3,8 |
-| **Football – Energy Recovery** | 1 | 27 / 30 / 33 min | 3 min · 5 → 3 min · 7 → 4 min · 9 → **N × (2 min · effort + 1 min · 5)** → 5 min · 4 ; N = 4 (niveau 1), 5 (niveau 2), 6 (niveau 3 ⚠️) ; effort 14 km/h proposés, réglable avant le départ |
-| **Football – Match Simulator 50** ⚽ | 1 | 50 min | échauffement 8 min → 3 blocs (12, 12 et 14 min) avec une période « Gardien » à 4 km/h dans chacun (2, 4 puis 6 min) → 4 min · 4 ; 6 000 m théoriques, 10 min à 12–14 km/h (détail plus bas) |
+| **Football – Energy Recovery** | 1 | 27 / 29,5 / 33 min | 3 min · 5 → 3 min · 7 → 4 min · 9 → niveau 1 : **4 × (2 min · effort + 1 min · 5)** → 5 min · 4 ; niveaux 2 et 3 : **5 ou 6 × (2 min 15 · effort + 1 min 15 · 5)** → 2 min · 4 prolongeable (niveau 3 ⚠️) ; effort 14 km/h proposés, réglable avant le départ |
+| **Football – Match Simulator 48** ⚽ | 1 | 48 min | échauffement 8 min → 3 blocs (12 min 45, 13 min 45, 11 min 30) avec une période « Gardien » de 2 min à 4 km/h dans chacun, efforts de 75 s → 2 min · 4 prolongeable ; 6 000 m théoriques (détail plus bas) |
 | **Football – RSA** 🏃 | 1 | ≈ 24 min | dehors, sans tapis : 10 min d'échauffement progressif → 2 séries de 5 accélérations de 15–20 m (40 s de récupération entre les accélérations, 3 min entre les séries) → 5 min de retour au calme |
 
 ⚠️ **Avancé** : le départ (iPhone ou Watch) demande une confirmation explicite.
@@ -55,6 +60,15 @@ le catalogue affiche « Niveau 2 · 5 répétitions · effort 14 km/h ». Le pro
 pilotage FTMS habituel ; les écarts de vitesse (ex. 5 → 14 km/h) sont franchis par paliers de
 1 km/h au plus (*Réglages › Séance › Transitions progressives*). La séance enregistre son niveau :
 les comparaisons se font entre séances **du même niveau**.
+
+**Transitions du RUN100** (mesurées) : 5 → 14 km/h ≈ 13,6 s, 7 → 14 ≈ 10,7 s, 4 → 14 ≈ 15,7 s,
+14 → 5 ≈ 13,6 s, et le chrono de la phase tourne pendant ce temps. Le 24/12 (niveau 1), le tapis a
+annoncé 14 km/h pendant ≈ 106 s sur chaque effort de 120 s, et 5 km/h pendant ≈ 46 s sur chaque
+récupération de 60 s. Révision 13 : le **niveau 1 reste strictement inchangé** (même empreinte que
+les séances passées). Les **niveaux 2 et 3** compensent : efforts de **135 s** et récupérations de
+**75 s** (≈ 121 s à la vitesse d'effort et ≈ 61 s à 5 km/h d'après le modèle), retour au calme de
+2 min prolongeable ; 29 min 30 et 33 min. Ces durées sont fixes : jamais prolongées si le tapis
+tarde. Leur empreinte change : elles ne sont pas comparées aux anciennes séances de niveau 2 ou 3.
 
 ### Football – RSA (Repeated Sprint Ability, dehors)
 
@@ -75,41 +89,61 @@ guidé, la montre fournit la FC et sert de télécommande.
 - La séance est enregistrée dans l'historique habituel ; dans Santé : fractionné (HIIT), en
   extérieur (par la montre si son exercice a tourné).
 
-### Football – Match Simulator 50 (tapis)
+### Football – Match Simulator 48 (tapis)
 
-Remplace Football – Match Simulator 60 depuis la révision 12 : plus intense, même distance. Simulation
-d'un match de foot à 5 : **50 min, 6 000 m théoriques (7,2 km/h de moyenne)**, 14 km/h au plus,
-**10 min à 12–14 km/h** (dont 9 min à 14), trois périodes « Gardien » à 4 km/h de **2, 4 puis 6 min**
-(12 min au total). Un seul niveau. Objectif : récupération énergétique entre les accélérations et
-résistance à la fatigue musculaire.
+Remplace Football – Match Simulator 50 depuis la révision 13. Version unique, conçue pour les
+transitions du RUN100 : **48 min, 6 000 m théoriques (7,5 km/h de moyenne)**, 14 km/h au plus.
+Efforts rapides de **75 s** (environ une minute à la vitesse cible une fois l'accélération faite),
+trois périodes « Gardien » de **2 min** à 4 km/h, pas de longue marche continue, retour au calme de
+2 min **prolongeable**. Objectif : récupération énergétique entre les accélérations et résistance à
+la fatigue musculaire.
 
 | Partie | Étapes (durée · km/h) | Distance théorique |
 |---|---|---|
 | Échauffement (8 min) | 2 min · 4 → 3 min · 6 → 3 min · 8 | 833 m |
-| Bloc 1 – Mise en rythme (12 min) | 2 min · 8 → 1 min · **12** → 1 min · 6 → 1 min · **14** → 1 min · 6 → **Gardien 2 min · 4** → 1 min · **14** → 1 min · 6 → 2 min · 8 | 1 633 m |
-| Bloc 2 – Haute intensité (12 min) | (1 min · **14** → 1 min · 7) × 2 → **Gardien 4 min · 4** → (1 min · **14** → 1 min · 7) × 2 | 1 667 m |
-| Bloc 3 – Résistance à la fatigue (14 min) | 1 min · 4,5 → (1 min · **14** → 1 min · 7) × 2 → **Gardien 6 min · 4** → 1 min · **14** → 1 min · 7 → 1 min · 4,5 | 1 600 m |
-| Retour au calme (4 min) | 4 min · 4 | 267 m |
+| Bloc 1 – Mise en rythme (12 min 45) | 2 min · 7,5 → 75 s · **12** → 1 min · 7 → 1 min · 4,5 → 75 s · **14** → **Gardien 2 min · 4** → 75 s · **14** → 1 min · 7 → 2 min · 5,5 | 1 708 m |
+| Bloc 2 – Haute intensité (13 min 45) | 2 min · 7,5 → 1 min · 4,5 → 75 s · **14** → 1 min · 7 → 2 min · 5,5 → 75 s · **14** → 1 min · 7 → **Gardien 2 min · 4** → 75 s · **14** → 1 min · 7 | 1 867 m |
+| Bloc 3 – Résistance à la fatigue (11 min 30) | 1 min · 4,5 → 2 min · 7,5 → 2 min · 5,5 → 75 s · **14** → 1 min · 7 → **Gardien 2 min · 4** → 75 s · **14** → 1 min · 7 | 1 458 m |
+| Retour au calme (2 min, prolongeable) | 2 min · 4 | 133 m |
 
-Total vérifié par les tests : 3 000 s, 6 000 m théoriques hors transitions, 600 s à 12–14 km/h dont
-540 s à 14 km/h, 720 s de Gardien (débuts à 14:00, 24:00 et 37:00).
+Total vérifié par les tests : 2 880 s, 6 000 m théoriques hors transitions, 600 s d'efforts rapides
+dont 525 s à 14 km/h, 360 s de Gardien (débuts à 14:30, 30:15 et 41:45), 120 s de retour au calme.
 
-- **Distance prévue avec les transitions progressives** : ≈ 5 970 m. Le calcul simule les paliers de
-  1 km/h mesurés sur le RUN100 (un palier toutes les ~1,65 s ; validé à 11 m près sur la séance
-  Energy Recovery du 22/12) : chaque montée vers 14 km/h coûte quelques mètres. L'écran Séance affiche
-  les deux valeurs. La vitesse n'est **jamais** augmentée pour rattraper la distance.
+**Prévision avec les transitions** (paliers de 1 km/h toutes les ~1,65 s ; le modèle retrouve les
+3 730 m et les ≈ 433 s annoncées à 14 km/h de la séance Energy Recovery du 24/12) :
+**≈ 5 954 m**, et temps estimé à chaque vitesse cible :
+
+| Vitesse cible | Programmé | Estimé à la cible |
+|---|---|---|
+| 14 km/h | 525 s (7 × 75 s) | ≈ 422 s (≈ 60 s par effort) |
+| 12 km/h | 75 s | ≈ 68 s |
+| 8 km/h | 180 s | ≈ 178 s |
+| 7,5 km/h | 360 s | ≈ 355 s |
+| 7 km/h | 420 s | ≈ 353 s |
+| 6 km/h | 180 s | ≈ 178 s |
+| 5,5 km/h | 360 s | ≈ 355 s |
+| 4,5 km/h | 180 s | ≈ 170 s |
+| 4 km/h | 600 s | ≈ 571 s |
+
+Le reste (≈ 230 s) est du temps de transition : le chrono de chaque phase démarre à sa frontière,
+avant que la vitesse cible soit atteinte. Les durées sont fixes : jamais prolongées si le tapis
+tarde, et la vitesse n'est **jamais** augmentée pour rattraper une distance ou un retard.
+
 - **Réduire durablement l'intensité** : une baisse de vitesse (bouton −) pendant un effort devient un
   **plafond** pour tous les efforts suivants ; ils ne remontent pas d'eux-mêmes à 14 km/h. Un bandeau
   « Intensité réduite : efforts plafonnés à … km/h » s'affiche avec le bouton **Rétablir** (aussi sur
   la page Vitesse de la montre). Remonter soi-même la vitesse prévue pendant un effort lève aussi le
-  plafond. Les récupérations, marches et périodes Gardien (plus lentes que le plafond) ne changent pas.
-  Une baisse pendant une récupération reste temporaire (jusqu'à la phase suivante). Les plafonds posés
-  et levés sont enregistrés dans la séance et dans l'export JSON (`intensityCaps`). Une séance réduite
-  est marquée « programme modifié » : elle n'entre pas dans les comparaisons.
+  plafond. Une baisse pendant une récupération reste temporaire (jusqu'à la phase suivante). Les
+  plafonds sont enregistrés dans la séance et l'export JSON (`intensityCaps`). Une séance réduite est
+  marquée « programme modifié » : elle n'entre pas dans les comparaisons.
+- **Prolonger le retour au calme** : pendant le retour au calme, bandeau avec le bouton **Prolonger**
+  (aussi sur la page Vitesse de la montre). À la fin du programme, le tapis reste à 4 km/h jusqu'à
+  ce que vous arrêtiez la séance ; le temps ajouté compte dans le temps actif et apparaît dans
+  l'export (`cooldownExtensionSeconds`). Sans appui, la séance s'arrête comme avant.
 - **Séquence figée** : identique à chaque séance (même empreinte) ; seules les séances de cette
-  séquence sont comparées entre elles (le 50 n'est pas comparé au 60).
+  séquence sont comparées entre elles (le 48 n'est comparé ni au 50 ni au 60).
 - Une marche à 4 km/h n'est pas un vrai poste de gardien : la récupération mesurée est active.
-- Les séances faites avec Match Simulator 60 gardent leur copie du programme et leur bilan.
+- Les séances faites avec Match Simulator 60 ou 50 gardent leur copie du programme et leur bilan.
 
 **Bilan spécifique** (fin de séance et historique ; remplace la liste des 30 phases) :
 
@@ -119,10 +153,15 @@ Total vérifié par les tests : 3 000 s, 6 000 m théoriques hors transitions, 6
   enregistrées dans la séance (et dans les exports JSON, `blockFeedback`). Lecture rapide (bloc le plus coûteux,
   récupération au fil des blocs) et tableau des séances précédentes de la même séquence.
 - **Récupération pendant les périodes Gardien** : FC au début de la période,
-  baisse à 30 s, 60 s et 2 min (2 min seulement pour les périodes de 4 et 6 min), FC en fin de
+  baisse à 30 s, 60 s et 2 min (2 min seulement pour les périodes de plus de 2 min), FC en fin de
   période et minimale, délai avant de repasser sous la zone 2, évolution d'une période à l'autre,
   et comparaison avec les séances précédentes de la même séquence. Ce n'est pas une mesure directe
   de la fonction mitochondriale.
+- **Transitions et temps à la vitesse cible** (aussi pour Energy Recovery) : pour chaque effort et la
+  récupération qui suit, durée programmée, durée de transition (du début de la phase à la première
+  vitesse annoncée à la cible) et durée à la vitesse cible ; totaux des efforts et des récupérations.
+  Ces durées utilisent la vitesse **annoncée par le tapis** (FTMS), pas une mesure indépendante de la
+  vitesse mécanique réelle de la bande.
 
 ### Bilan des répétitions (les deux programmes football)
 
@@ -145,7 +184,7 @@ n'apparaissent pas dans *Historique › Progression*, qui compare une phase à v
 | Test de référence (toutes les 2 semaines, à la place de Zone 2) | Cardio Baseline |
 | Préparation football sur tapis : récupération entre efforts intenses | Football – Energy Recovery (niveau 1, puis 2, puis 3) |
 | Préparation football dehors : sprints répétés | Football – RSA |
-| Simulation de match (foot à 5, permutations au poste de gardien) | Football – Match Simulator 50 |
+| Simulation de match (foot à 5, permutations au poste de gardien) | Football – Match Simulator 48 |
 
 Foulée ne recommande aucune séance automatiquement. Une semaine avec un match intense, trois
 séances de musculation et une cheville à ménager, privilégiez Zone 2 Auto ou une marche plutôt

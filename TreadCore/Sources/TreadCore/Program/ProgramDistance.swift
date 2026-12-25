@@ -34,13 +34,44 @@ public enum ProgramDistance {
         }
     }
 
+    /// Prévision d'une phase : temps à la vitesse cible et temps de transition (chrono de la phase
+    /// démarré avant que la cible soit atteinte).
+    public struct PhaseEstimate: Equatable, Sendable {
+        public let index: Int
+        public let targetKmh: Double
+        public let plannedSeconds: Int
+        public let atTargetSeconds: Double
+        public var transitionSeconds: Double { Double(plannedSeconds) - atTargetSeconds }
+    }
+
+    public struct Estimate: Equatable, Sendable {
+        public let meters: Double
+        public let phases: [PhaseEstimate]
+
+        /// Temps prévu à chaque vitesse cible (s), transitions déduites.
+        public var secondsAtTarget: [Double: Double] {
+            phases.reduce(into: [:]) { $0[$1.targetKmh, default: 0] += $1.atTargetSeconds }
+        }
+        /// Temps programmé à chaque vitesse cible (s).
+        public var plannedSeconds: [Double: Int] {
+            phases.reduce(into: [:]) { $0[$1.targetKmh, default: 0] += $1.plannedSeconds }
+        }
+    }
+
     /// Distance prévue (m) en simulant les paliers de vitesse au pas de 0,05 s.
     public static func estimatedMeters(_ p: WorkoutProgram, model m: ProgramDistanceModel = .run100Smooth) -> Double {
+        estimate(p, model: m).meters
+    }
+
+    /// Distance prévue et temps à la vitesse cible de chaque phase (paliers simulés au pas de 0,05 s).
+    public static func estimate(_ p: WorkoutProgram, model m: ProgramDistanceModel = .run100Smooth) -> Estimate {
         let dt = 0.05
         var v = m.startKmh, t = 0.0, next = m.firstStepDelay, d = 0.0
+        var phases: [PhaseEstimate] = []
         for sp in p.schedule {
             let ph = sp.phase
             let start = t, end = t + Double(ph.durationSeconds)
+            var atTarget = 0.0
             while t < end - 1e-9 {
                 let target = ph.plannedSpeed(at: t - start)
                 if abs(target - v) > 1e-6, t >= next {
@@ -48,10 +79,13 @@ public enum ProgramDistance {
                     v = abs(delta) <= m.stepKmh ? target : v + (delta > 0 ? m.stepKmh : -m.stepKmh)
                     next = t + m.stepSeconds
                 }
+                if abs(target - v) < 1e-6 { atTarget += dt }
                 d += v / 3.6 * dt
                 t += dt
             }
+            phases.append(PhaseEstimate(index: sp.index, targetKmh: ph.speedKmh, plannedSeconds: ph.durationSeconds,
+                                        atTargetSeconds: min(atTarget, Double(ph.durationSeconds))))
         }
-        return d
+        return Estimate(meters: d, phases: phases)
     }
 }

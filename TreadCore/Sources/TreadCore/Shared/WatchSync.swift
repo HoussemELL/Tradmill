@@ -317,6 +317,7 @@ public struct WatchControl: Codable, Equatable, Sendable {
         // Fin d'accélération : seulement sur le moment (sinon elle clôturerait la phase suivante).
         case .completePhase: return 4
         case .restoreIntensity: return 8
+        case .extendCooldown: return 15
         }
     }
 

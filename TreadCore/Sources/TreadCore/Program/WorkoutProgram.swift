@@ -183,11 +183,15 @@ public struct WorkoutProgram: Codable, Identifiable, Equatable, Hashable, Sendab
     /// suivants ne remontent pas d'eux-mêmes au-dessus, jusqu'à ce que l'utilisateur rétablisse
     /// l'intensité prévue (ou remonte lui-même la vitesse).
     public var durableReduction: Bool?
+    /// Le retour au calme final peut être prolongé pendant la séance (le tapis continue après la
+    /// fin du programme, jusqu'à l'arrêt demandé par l'utilisateur).
+    public var extendableCooldown: Bool?
 
     public init(id: UUID = UUID(), name: String, notes: String = "", items: [ProgramItem],
                 createdAt: Date = Date(), updatedAt: Date = Date(), templateID: String? = nil, locked: Bool? = nil,
                 protocolVersion: Int? = nil, level: Int? = nil, advanced: Bool? = nil,
-                variants: ProgramVariants? = nil, treadmillFree: Bool? = nil, durableReduction: Bool? = nil) {
+                variants: ProgramVariants? = nil, treadmillFree: Bool? = nil, durableReduction: Bool? = nil,
+                extendableCooldown: Bool? = nil) {
         self.id = id
         self.name = name
         self.notes = notes
@@ -202,7 +206,10 @@ public struct WorkoutProgram: Codable, Identifiable, Equatable, Hashable, Sendab
         self.variants = variants
         self.treadmillFree = treadmillFree
         self.durableReduction = durableReduction
+        self.extendableCooldown = extendableCooldown
     }
+
+    public var canExtendCooldown: Bool { extendableCooldown ?? false }
 
     public var keepsReducedIntensity: Bool { durableReduction ?? false }
 
@@ -261,7 +268,8 @@ public struct WorkoutProgram: Codable, Identifiable, Equatable, Hashable, Sendab
     public func duplicated(name: String? = nil, now: Date = Date()) -> WorkoutProgram {
         WorkoutProgram(name: name ?? "\(self.name) (copie)", notes: notes,
                        items: items.map { $0.withNewIDs() }, createdAt: now, updatedAt: now, advanced: advanced,
-                       variants: variants, treadmillFree: treadmillFree, durableReduction: durableReduction)
+                       variants: variants, treadmillFree: treadmillFree, durableReduction: durableReduction,
+                       extendableCooldown: extendableCooldown)
     }
 
     /// Phases à plat, blocs déroulés, avec heure de début relative.
@@ -329,11 +337,20 @@ public struct ProgramVariants: Codable, Equatable, Hashable, Sendable {
         public var repeatCount: Int
         /// Niveau avancé : lancement après confirmation explicite.
         public var advanced: Bool?
+        /// Durées propres au niveau (nil = celles du programme) : efforts et récupérations du bloc,
+        /// retour au calme. Fixes : jamais prolongées si le tapis tarde.
+        public var workSeconds: Int?
+        public var recoverySeconds: Int?
+        public var cooldownSeconds: Int?
 
-        public init(level: Int, repeatCount: Int, advanced: Bool? = nil) {
+        public init(level: Int, repeatCount: Int, advanced: Bool? = nil,
+                    workSeconds: Int? = nil, recoverySeconds: Int? = nil, cooldownSeconds: Int? = nil) {
             self.level = level
             self.repeatCount = repeatCount
             self.advanced = advanced
+            self.workSeconds = workSeconds
+            self.recoverySeconds = recoverySeconds
+            self.cooldownSeconds = cooldownSeconds
         }
     }
 
@@ -395,6 +412,14 @@ public extension WorkoutProgram {
             guard case var .block(b) = item, !done, v.blockName == nil || b.name == v.blockName else { return item }
             done = true
             b.repeatCount = lvl.repeatCount
+            if lvl.workSeconds != nil || lvl.recoverySeconds != nil {
+                b.phases = b.phases.map { p in
+                    var q = p
+                    if p.kind == .work, let w = lvl.workSeconds { q.durationSeconds = w }
+                    if p.kind == .recovery, let r = lvl.recoverySeconds { q.durationSeconds = r }
+                    return q
+                }
+            }
             if let s = speed {
                 b.phases = b.phases.map { p in
                     guard p.kind == .work else { return p }
@@ -404,6 +429,15 @@ public extension WorkoutProgram {
                 }
             }
             return .block(b)
+        }
+        if let c = lvl.cooldownSeconds {
+            out.items = out.items.map { item in
+                guard case var .phase(p) = item, p.kind == .cooldown else { return item }
+                p.durationSeconds = c
+                return .phase(p)
+            }
+            // Retour au calme raccourci : prolongeable pendant la séance.
+            out.extendableCooldown = true
         }
         out.level = lvl.level
         out.advanced = (lvl.advanced ?? false) ? true : advanced

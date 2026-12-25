@@ -277,6 +277,10 @@ public struct SessionRecord: Codable, Equatable, Identifiable, Sendable {
     public var blockFeedback: [BlockFeedback]?
     /// Plafonds d'intensité posés puis levés pendant la séance (baisse durable des efforts).
     public var intensityCaps: [IntensityCapChange]?
+    /// Retour au calme prolongé au-delà de la durée programmée (arrêt demandé par l'utilisateur).
+    public var cooldownExtended: Bool?
+    /// Temps actif ajouté par la prolongation (s, hors pauses).
+    public var cooldownExtensionSeconds: Double?
     /// Exercice autonome de la montre (course, marche… sans tapis), importé depuis Santé :
     /// déjà enregistré par la montre, jamais réécrit ni partagé comme séance de tapis.
     public var watchStandalone: Bool?

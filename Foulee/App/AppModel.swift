@@ -279,6 +279,11 @@ final class AppModel {
         case .resumeAutopilot: s.session.resumeAutopilot()
         case .completePhase:
             if s.session.completeOpenPhase() { log.log(.watch, "Accélération terminée (depuis la Watch)") }
+        case .extendCooldown:
+            if s.session.canExtendCooldown {
+                s.session.extendCooldown()
+                log.log(.watch, "Retour au calme prolongé (depuis la Watch)")
+            }
         case .restoreIntensity:
             if s.session.intensityCapKmh != nil {
                 s.session.restoreIntensity()
